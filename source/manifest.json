@@ -1,6 +1,6 @@
 {
   "name": "dazzer-chat-bridge",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "repository": "dazzer-io/dazzer-chat-bridge",
   "tagline": "The business side of your WhatsApp chats, in Dazzer.",
   "description": "Brings the business side of your WhatsApp chats into Dazzer. Links to your own number, reads only the chats you pick, transcribes voice notes on your Mac, and never sends a message.",
