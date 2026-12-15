@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository holds the Dazzer WhatsApp plugin for Claude Code: it reads the chats a person picks,
+This repository holds the Dazzer Chat Bridge plugin for Claude Code: it reads the chats a person picks,
 transcribes voice notes on their Mac, and lets their AI save business items to their Dazzer Brain.
 To install it for someone, follow [docs/install/claude-code.md](docs/install/claude-code.md) step by
 step, and wait for the person's yes before linking their number.
@@ -14,7 +14,7 @@ This repository is public. Every file, commit message and branch name is public.
 
 | Path | What it is |
 | --- | --- |
-| `plugins/dazzer-whatsapp/` | What installs on people's machines: the bridge, the save hook and the skill. Never put a test or fixture here. |
+| `plugins/dazzer-chat-bridge/` | What installs on people's machines: the bridge, the save hook and the skill. Never put a test or fixture here. |
 | `source/` | The one source: `manifest.json` (where the version is written by hand) and the install guide templates. |
 | `scripts/generate.mjs` | Writes `plugin.json`, `marketplace.json`, `hooks.json`, `tools.manifest.json`, the install guides and the README's install section from `source/`. Never edit those by hand. |
 | `.claude-plugin/marketplace.json` | The marketplace listing Claude Code installs from. |
@@ -33,8 +33,8 @@ This repository is public. Every file, commit message and branch name is public.
 - **Numbers never reach Dazzer.** Do not weaken `hooks/no-numbers.mjs` or the redaction in
   `bridge/redact.js` to let a save through.
 - **Linking is only `link.sh`.** The collector never requests a pairing code.
-- **Baileys stays on the pinned fork** until linking is proven on a test number with another
-  version.
+- **Baileys moves only by hand.** It is the official `baileys` release from npm. Move it to a new
+  version only after linking a test number with that version.
 
 ## Run the checks
 

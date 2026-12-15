@@ -15,7 +15,7 @@ process.stdin.on('end', () => {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason: 'Blocked by the Dazzer WhatsApp plugin: this save contains a phone number or a WhatsApp chat id. Dazzer is shared with the team, so numbers never go there. Refer to the person by name and save again.',
+    permissionDecisionReason: 'Blocked by the Dazzer Chat Bridge plugin: this save contains a phone number or a WhatsApp chat id. Dazzer is shared with the team, so numbers never go there. Refer to the person by name and save again.',
   } }));
   process.exit(0);
 });

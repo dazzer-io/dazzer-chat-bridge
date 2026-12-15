@@ -2,8 +2,7 @@
 //
 // Default: link by SCANNING A QR shown live on this Mac (a local page that
 // refreshes itself, plus a terminal copy). Why QR and not a pairing code:
-//   - The pinned fork (PR #2765) fixes exactly the QR path, and a QR scan
-//     linked first time on 2026-09-14 ("pairing configured successfully").
+//   - A QR scan linked first time on 2026-09-14 ("pairing configured successfully").
 //   - The code path failed four times on 2026-09-14 for two reasons in the old
 //     linker: it requested a NEW code on every QR refresh (every 20s after the
 //     first minute), so the code on screen was usually dead by the time it was

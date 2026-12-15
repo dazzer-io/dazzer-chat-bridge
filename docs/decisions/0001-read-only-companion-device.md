@@ -32,12 +32,12 @@ Link as a companion device with Baileys, on the person's own Mac, and never send
 - **On the person's Mac, never a server.** The linked session, the messages and the audio stay in
   `~/.dazzer/whatsapp`. Only business items the person's AI writes reach Dazzer.
 - **Only the chats the person picks.** Everything else is never captured.
-- **Baileys from a fork.** WhatsApp broke QR linking in late July 2026; the fix is pinned from a
-  fork until it is merged upstream. Do not move off it without linking a test number first.
+- **Baileys, the official release.** It comes from npm and moves only by hand, after linking a test
+  number with the new version.
 
 ## Consequences
 
 - WhatsApp's terms do not allow unofficial clients, so a linked number can be suspended. The README
   says so first, and the skill says so before the first link and links only on the person's yes.
 - WhatsApp changes break linking from time to time. The collector alerts rather than failing
-  silently, and the person re-links with `/whatsapp`.
+  silently, and the person re-links with `/chat-bridge`.

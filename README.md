@@ -6,7 +6,7 @@
 
 **The business side of your WhatsApp chats, in Dazzer.**
 
-[![Gates](https://github.com/dazzer-io/dazzer-whatsapp/actions/workflows/gates.yml/badge.svg)](https://github.com/dazzer-io/dazzer-whatsapp/actions/workflows/gates.yml)
+[![Gates](https://github.com/dazzer-io/dazzer-chat-bridge/actions/workflows/gates.yml/badge.svg)](https://github.com/dazzer-io/dazzer-chat-bridge/actions/workflows/gates.yml)
 
 </div>
 
@@ -22,6 +22,8 @@ It works like WhatsApp Web, linked to your own number, except it only reads, onl
 For people who run business on WhatsApp, use Claude Code on a Mac, and keep their team's memory in a [Dazzer](https://dazzer.io) Brain.
 
 > **Read this before you link.** This connects through an unofficial WhatsApp library. WhatsApp's terms do not allow unofficial clients, so a linked number can be suspended. Link a number only if you accept that risk.
+>
+> **Not affiliated with WhatsApp or Meta.** Dazzer Chat Bridge is not affiliated with, authorised or endorsed by WhatsApp or Meta. "WhatsApp" is a trademark of its owner. It is for personal use on your own account only: it reads, and it never sends a message or marks one read. Unofficial clients may break WhatsApp's terms, and the account can be restricted or banned. You use it at your own risk.
 
 ## What you get: an example
 
@@ -58,12 +60,12 @@ Held for your yes: 1 item from a family chat.
 In a terminal on your Mac, add the plugin, then start Claude Code on its first run:
 
 ```sh
-claude plugin marketplace add dazzer-io/dazzer-whatsapp
-claude plugin install dazzer-whatsapp@dazzer-whatsapp
-claude "/whatsapp"
+claude plugin marketplace add dazzer-io/dazzer-chat-bridge
+claude plugin install dazzer-chat-bridge@dazzer-chat-bridge
+claude "/chat-bridge"
 ```
 
-The first `/whatsapp` installs the speech tools, links your number by QR code once you say yes,
+The first `/chat-bridge` installs the speech tools, links your number by QR code once you say yes,
 and asks which chats to read and which days you work. Step by step, with update and removal:
 [docs/install/claude-code.md](docs/install/claude-code.md).
 <!-- /generated: install -->

@@ -1,4 +1,4 @@
-// Settings for the WhatsApp bridge, read and written by the /whatsapp skill
+// Settings for the WhatsApp bridge, read and written by the /chat-bridge skill
 // during setup. Never touches WhatsApp itself.
 //
 //   node setup.js show

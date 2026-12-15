@@ -44,7 +44,7 @@ failed += (empty.length ? 1 : 0) + (shippedTests.length ? 1 : 0);
 step('generated files are current', 'node', ['scripts/generate.mjs', '--check']);
 const versioned = tracked.filter(f => f.endsWith('.json') && !/(^|\/)package(-lock)?\.json$/.test(f))
   .filter(f => { try { return 'version' in JSON.parse(readFileSync(f, 'utf8')); } catch { return false; } });
-const generatedVersion = ['source/manifest.json', 'plugins/dazzer-whatsapp/.claude-plugin/plugin.json'];
+const generatedVersion = ['source/manifest.json', 'plugins/dazzer-chat-bridge/.claude-plugin/plugin.json'];
 const loose = versioned.filter(f => !generatedVersion.includes(f));
 console.log(`${loose.length ? 'FAIL' : 'pass'}  the version is written only in source/manifest.json${loose.length ? ': also ' + loose.join(', ') : ''}`);
 if (loose.length) failed++;

@@ -80,7 +80,7 @@ jobs:
 
       # The safety tests run the bridge's reader, which needs its libraries. Install scripts off.
       - name: Install the bridge's libraries
-        working-directory: plugins/dazzer-whatsapp/bridge
+        working-directory: plugins/dazzer-chat-bridge/bridge
         run: npm ci --omit=optional --ignore-scripts --no-audit --no-fund
 
       # Every check and every test in tests/, each test file's reports written for the checklist,

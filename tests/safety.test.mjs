@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-const ROOT = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'plugins', 'dazzer-whatsapp');
+const ROOT = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'plugins', 'dazzer-chat-bridge');
 const BRIDGE = path.join(ROOT, 'bridge');
 const HOOK = path.join(ROOT, 'hooks', 'no-numbers.mjs');
 // Each check is computed in order, then reported as one node:test test.

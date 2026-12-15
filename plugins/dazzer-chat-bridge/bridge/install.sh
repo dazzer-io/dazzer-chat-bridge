@@ -38,4 +38,4 @@ fi
 
 BIN="$(brew --prefix)/bin"
 [ -x "$BIN/whisper-cli" ] && [ -x "$BIN/ffmpeg" ] && [ -s "$MODEL" ] && echo "Voice notes: ready (transcribed on this Mac)." || echo "Voice notes: NOT ready, they will be logged without text until this is fixed."
-[ $ok = 1 ] && echo "Install done. Next: link your number with link.sh, or say /whatsapp." || { echo "Install finished with errors above."; exit 1; }
+[ $ok = 1 ] && echo "Install done. Next: link your number with link.sh, or say /chat-bridge." || { echo "Install finished with errors above."; exit 1; }

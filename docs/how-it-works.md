@@ -11,7 +11,7 @@
 | `bridge/pending.js` | Holds items from family chats until you approve them. |
 | `bridge/setup.js`, `bridge/workdays.js` | Your settings, including which days you work: `every-day`, `weekly mon,tue,...`, or `israel` (Sunday to Thursday, minus Israeli office-closed days). |
 | `hooks/no-numbers.mjs` | Blocks any save to Dazzer that carries a phone number or a WhatsApp chat id. |
-| `skills/whatsapp/SKILL.md` | Tells your AI how to link, pick chats, and pull out business items. |
+| `skills/chat-bridge/SKILL.md` | Tells your AI how to link, pick chats, and pull out business items. |
 
 ## Staying connected
 

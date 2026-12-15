@@ -398,8 +398,8 @@ function connect() {
       if (!downSince) downSince = Date.now();
       if (code === DisconnectReason.loggedOut) {
         stopped = true;
-        writeStatus({ state: 'loggedout', note: 'logged out by server: link again with /whatsapp' });
-        alert('wa-loggedout', 'WhatsApp collector was logged out. Capture is down until you link again (/whatsapp link).');
+        writeStatus({ state: 'loggedout', note: 'logged out by server: link again with /chat-bridge' });
+        alert('wa-loggedout', 'WhatsApp collector was logged out. Capture is down until you link again (/chat-bridge link).');
         log('LOGGED OUT: not reconnecting; needs relink');
         return;
       }
@@ -479,12 +479,12 @@ if (mismatch) {
   // aside when a new number is linked; reaching here means that step was skipped.
   stopped = true;
   writeStatus({ state: 'owner-mismatch', linked: true, note: 'this folder holds another number\'s chats; link again with link.sh, which moves them aside' });
-  alert('wa-owner', 'WhatsApp capture is stopped: the linked number is not the one this folder belongs to. Link again with /whatsapp so the previous chats are moved aside first.');
+  alert('wa-owner', 'WhatsApp capture is stopped: the linked number is not the one this folder belongs to. Link again with /chat-bridge so the previous chats are moved aside first.');
   log(`owner mismatch (folder belongs to a different number than the one linked); not capturing`);
 } else if (!linked()) {
   stopped = true;
-  writeStatus({ state: 'unlinked', linked: false, registered: undefined, me: state.creds?.me?.id || null, note: 'not linked: link with /whatsapp; collector idle (will not pair)' });
-  log('not linked, staying idle and NOT pairing. Link with /whatsapp.');
+  writeStatus({ state: 'unlinked', linked: false, registered: undefined, me: state.creds?.me?.id || null, note: 'not linked: link with /chat-bridge; collector idle (will not pair)' });
+  log('not linked, staying idle and NOT pairing. Link with /chat-bridge.');
 } else if (GATE_ON && !isWorkdayToday()) {
   // Booted on a day off: do not connect at all. The ticker brings it up on the
   // next working day and reports what it caught up on.

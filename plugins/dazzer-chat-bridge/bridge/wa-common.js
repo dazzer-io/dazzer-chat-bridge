@@ -96,7 +96,7 @@ export function alert(key, message, minGapMs = 60 * 60 * 1000) {
   if (_lastAlert.has(key) && now - _lastAlert.get(key) < minGapMs) return;
   _lastAlert.set(key, now);
   log(`ALERT: ${message}`);
-  const note = `display notification ${JSON.stringify(message)} with title "Dazzer WhatsApp"`;
+  const note = `display notification ${JSON.stringify(message)} with title "Dazzer Chat Bridge"`;
   execFile('/usr/bin/osascript', ['-e', note], { timeout: 10000 }, () => {});
   const cmd = readConfig().alerts.command;
   if (Array.isArray(cmd) && cmd.length) {

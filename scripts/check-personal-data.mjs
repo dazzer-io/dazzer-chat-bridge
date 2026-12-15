@@ -4,7 +4,7 @@
 // time, so nothing needs an exception here.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
-import { hasNumber } from '../plugins/dazzer-whatsapp/bridge/redact.js';
+import { hasNumber } from '../plugins/dazzer-chat-bridge/bridge/redact.js';
 
 const PERSONAL = /(^|\/)(whitelist\.json|msgs\.jsonl|chats-cache\.json|creds\.json|owner\.json|pending-approval\.jsonl|watermark\.json|status\.json|holidays-il\.json)$|(^|\/)auth(\.[^/]*)?\//;
 const SKIP = /(^|\/)(node_modules\/|package-lock\.json$)/;

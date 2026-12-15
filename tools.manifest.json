@@ -9,7 +9,7 @@
           {
             "kind": "run",
             "where": "terminal",
-            "command": "claude plugin marketplace add dazzer-io/dazzer-whatsapp && claude plugin install dazzer-whatsapp@dazzer-whatsapp"
+            "command": "claude plugin marketplace add dazzer-io/dazzer-chat-bridge && claude plugin install dazzer-chat-bridge@dazzer-chat-bridge"
           }
         ]
       }

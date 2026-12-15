@@ -23,6 +23,11 @@ Read this first: this connects through an unofficial WhatsApp library. WhatsApp'
 unofficial clients, so a linked number can be suspended. The skill says so and links only on your
 yes. An agent never links without that yes.
 
+Not affiliated with WhatsApp or Meta. Dazzer Chat Bridge is not affiliated with, authorised or
+endorsed by WhatsApp or Meta. "WhatsApp" is a trademark of its owner. It is for personal use on your
+own account only: it reads, and it never sends a message or marks one read. Unofficial clients may
+break WhatsApp's terms, and the account can be restricted or banned. You use it at your own risk.
+
 Linking is your sign-in, and it works like WhatsApp Web:
 
 1. `{{skill}}` opens a page with a QR code.

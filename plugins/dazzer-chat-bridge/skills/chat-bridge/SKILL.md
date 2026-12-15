@@ -1,9 +1,9 @@
 ---
-name: whatsapp
-description: Brings the business side of the person's WhatsApp chats into Dazzer. Links their own number, lets them pick chats, transcribes voice notes on their Mac, and saves only business items (never personal lines, never phone numbers). Use when the person says "/whatsapp", "link WhatsApp", "pick my WhatsApp chats", "what came in on WhatsApp", "process WhatsApp", "WhatsApp status", or when a daily sweep reaches its WhatsApp step. Do NOT use for sending WhatsApp messages (this never sends), for reading chats the person did not pick, or for Slack, email or calls.
+name: chat-bridge
+description: Brings the business side of the person's WhatsApp chats into Dazzer. Links their own number, lets them pick chats, transcribes voice notes on their Mac, and saves only business items (never personal lines, never phone numbers). Use when the person says "/chat-bridge", "link WhatsApp", "pick my WhatsApp chats", "what came in on WhatsApp", "process WhatsApp", "WhatsApp status", or when a daily sweep reaches its WhatsApp step. Do NOT use for sending WhatsApp messages (this never sends), for reading chats the person did not pick, or for Slack, email or calls.
 ---
 
-# WhatsApp into Dazzer
+# Dazzer Chat Bridge
 
 Read-only. Nothing here sends a WhatsApp message. Raw messages and audio stay on
 this Mac in `~/.dazzer/whatsapp`; only business items, written in your own
@@ -62,3 +62,11 @@ without the person's yes.
 This connects through an unofficial WhatsApp library, which WhatsApp's terms do
 not allow; a linked number can be suspended. Say so before the first link and
 link only on the person's yes.
+
+Tell the person, in these words or close to them:
+
+> Dazzer Chat Bridge is not affiliated with, authorised or endorsed by WhatsApp
+> or Meta. "WhatsApp" is a trademark of its owner. It is for personal use on
+> your own account only: it reads, and it never sends a message or marks one
+> read. Unofficial clients may break WhatsApp's terms, and the account can be
+> restricted or banned. You use it at your own risk.
