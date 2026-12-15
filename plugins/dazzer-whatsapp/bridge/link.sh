@@ -29,7 +29,7 @@ mkdir -p "$WA_HOME" && chmod 700 "$WA_HOME"
 echo "==> Stopping the collector so nothing races the link..."
 launchctl bootout "gui/${UID_NUM}/${LABEL}" 2>/dev/null || launchctl unload "$PLIST" 2>/dev/null
 pkill -f "(${BRIDGE}|${WA_HOME}/app)/(collector|link)\.js" 2>/dev/null
-for i in $(seq 1 20); do lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.5; done
+for _ in $(seq 1 20); do lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.5; done
 echo "    stopped."
 
 AUTH="$WA_HOME/auth"
