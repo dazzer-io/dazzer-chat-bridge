@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Blocks a commit that adds a phone number, a chat id, or a personal data file.
+node "$(git rev-parse --show-toplevel)/scripts/check-personal-data.mjs" --staged

@@ -1,0 +1,20 @@
+{
+  "name": "dazzer-whatsapp-bridge",
+  "description": "Read-only WhatsApp capture for Dazzer. Links to your own number as a companion device, saves only the chats you pick, transcribes voice notes on your Mac. Never sends.",
+  "type": "module",
+  "main": "collector.js",
+  "scripts": {
+    "link": "bash link.sh",
+    "collector": "node collector.js",
+    "read": "node sweep.js",
+    "setup": "node setup.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "github:doryani-ai/Baileys#fix/companion-reg-refresh",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "pino": "^9.14.0"
+  },
+  "private": true,
+  "license": "MIT"
+}

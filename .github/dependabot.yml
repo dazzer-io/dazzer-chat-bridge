@@ -1,0 +1,29 @@
+# Weekly updates, one grouped pull request per ecosystem, and only for releases at least a week
+# old, so a compromised release has time to be found before it reaches this repository.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    # The shared dazzer-io/.github is re-pinned by hand: its pins move together.
+    ignore:
+      - dependency-name: "dazzer-io/.github"
+
+  # The bridge's libraries. Baileys comes from a pinned fork and is moved by hand only.
+  - package-ecosystem: npm
+    directory: /plugins/dazzer-whatsapp/bridge
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "@whiskeysockets/baileys"

@@ -1,0 +1,74 @@
+# @purpose: Runs every check on every proposed change, so a defect in code that runs on other
+# people's Macs cannot reach the branch people install from.
+#
+# The checks are plain Node scripts with no dependencies. The organisation's keyed leak check and
+# checklist need its key, which only repositories inside the organisation are handed; this
+# repository runs its own personal-data check instead (scripts/check-personal-data.mjs).
+
+name: Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  gates:
+    name: Gates
+    # GitHub's machine: a public repository's jobs never run on our own machines.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The safety tests run the bridge's reader, which needs its libraries. Install scripts off.
+      - name: Install the bridge's libraries
+        working-directory: plugins/dazzer-whatsapp/bridge
+        run: npm ci --omit=optional --ignore-scripts --no-audit --no-fund
+
+      # Every check and every test in tests/, and shellcheck on the shipped shell scripts.
+      - name: All checks
+        run: node scripts/baseline.mjs
+
+      # Audits the workflows and dependabot.yml for the known ways a workflow is turned against
+      # its repository. .github/zizmor.yml makes it refuse any action not pinned to a full commit.
+      - name: Workflow audit
+        if: ${{ !cancelled() }}
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.32.0
+          advanced-security: false
+          annotations: true
+
+      # The organisation's workflow lint, from its public .github repository at a full commit.
+      - name: Check out the shared workflow lint
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dazzer-io/.github
+          ref: 10e020929cd2787d43e92ba59143b9de9ce4d166
+          path: .shared-lint
+          persist-credentials: false
+
+      - name: Workflow lint
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          node .shared-lint/scripts/actionlint.mjs .github/workflows/*.yml || status=$?
+          rm -rf .shared-lint
+          exit "$status"

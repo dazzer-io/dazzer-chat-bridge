@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs every check before anything leaves this machine.
+node "$(git rev-parse --show-toplevel)/scripts/baseline.mjs" >/dev/null

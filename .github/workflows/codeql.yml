@@ -1,0 +1,28 @@
+# @purpose: Runs the organisation's shared CodeQL scan on every pull request and every change to main.
+#
+# Called from here rather than GitHub's default setup, which does not scan pull requests from forks.
+# The call is pinned to one commit of the shared workflow. Its job gets only the three grants it
+# uses, and no secret.
+
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  codeql:
+    uses: dazzer-io/.github/.github/workflows/codeql.yml@10e020929cd2787d43e92ba59143b9de9ce4d166 # dazzer-io/.github main, 10 Dec 2026
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    with:
+      languages: '["actions", "javascript-typescript"]'

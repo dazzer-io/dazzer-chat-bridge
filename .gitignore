@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+# Personal data never lives in this repo (it is in ~/.dazzer/whatsapp)
+whitelist.json
+msgs.jsonl
+chats-cache.json
+creds.json
+owner.json
+pending-approval.jsonl
+watermark.json
+status.json
+auth/
+auth.*/
+dist/
