@@ -5,7 +5,7 @@
 //                                                organisation's checklist reads
 // Any failure fails the run.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,8 +62,9 @@ for (const f of readdirSync('tests').filter(f => f.endsWith('.mjs')).sort()) {
   // Node's junit reporter does not name the file on every version; the checklist reads a test as
   // run only when its file is named, so each report's tests are wrapped in a suite naming it.
   const junit = REPORTS && path.join(REPORTS, `${base}.xml`);
-  if (junit && existsSync(junit)) {
-    const text = readFileSync(junit, 'utf8');
+  let text = null;
+  if (junit) { try { text = readFileSync(junit, 'utf8'); } catch { text = null; } }
+  if (text !== null) {
     if (!/<testcase\b[^>]*\sfile=/.test(text)) {
       writeFileSync(junit, text.replace('<testsuites>', `<testsuites>\n<testsuite name="tests/${f}" file="tests/${f}">`)
         .replace('</testsuites>', '</testsuite>\n</testsuites>'));
