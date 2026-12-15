@@ -11,7 +11,7 @@ See [dazzer.io](https://dazzer.io).
 ### Install
 
 ```
-/plugin marketplace add tahel-dazzer/dazzer-whatsapp
+/plugin marketplace add dazzer-io/dazzer-whatsapp
 /plugin install dazzer-whatsapp@dazzer-whatsapp
 ```
 
