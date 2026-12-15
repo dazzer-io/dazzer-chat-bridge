@@ -6,7 +6,7 @@
 
 **The business side of your WhatsApp chats, in Dazzer.**
 
-[![Gates](https://github.com/tahel-dazzer/dazzer-whatsapp/actions/workflows/gates.yml/badge.svg)](https://github.com/tahel-dazzer/dazzer-whatsapp/actions/workflows/gates.yml)
+[![Gates](https://github.com/dazzer-io/dazzer-whatsapp/actions/workflows/gates.yml/badge.svg)](https://github.com/dazzer-io/dazzer-whatsapp/actions/workflows/gates.yml)
 
 </div>
 
@@ -28,7 +28,7 @@ For people who run business on WhatsApp, use Claude Code on a Mac, and keep thei
 In Claude Code on your Mac:
 
 ```
-/plugin marketplace add tahel-dazzer/dazzer-whatsapp
+/plugin marketplace add dazzer-io/dazzer-whatsapp
 /plugin install dazzer-whatsapp@dazzer-whatsapp
 /whatsapp
 ```

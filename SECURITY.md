@@ -7,7 +7,7 @@ Dazzer WhatsApp plugin.
 
 Please report security problems privately, never in a public issue, pull request or discussion.
 
-1. Open [this repository](https://github.com/tahel-dazzer/dazzer-whatsapp).
+1. Open [this repository](https://github.com/dazzer-io/dazzer-whatsapp).
 2. Go to its **Security** tab and choose **Report a vulnerability**.
 3. Fill in the form and submit it. Only you and the repository's maintainers can see the report.
 
