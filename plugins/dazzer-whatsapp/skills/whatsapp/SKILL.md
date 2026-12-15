@@ -10,7 +10,7 @@ this Mac in `~/.dazzer/whatsapp`; only business items, written in your own
 words with the person named, reach Dazzer.
 
 Commands below run from this skill's plugin folder: `BRIDGE="${CLAUDE_PLUGIN_ROOT}/bridge"`.
-The first time, and after every plugin update, run `bash "$BRIDGE/install.sh"`. It installs the speech tools and libraries, downloads the speech model once (about 1.6 GB), and re-points a running collector at the new version. Tell the person about the download before starting it.
+The first time, and after every plugin update, run `bash "$BRIDGE/install.sh"`. It installs the speech tools and libraries, downloads the speech model once (about 1.6 GB), and re-points a running collector at the new version. Tell the person about the download before starting it. The full install, update and removal steps are in the repository's docs/install/claude-code.md.
 
 ## Status
 

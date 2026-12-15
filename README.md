@@ -23,19 +23,7 @@ For people who run business on WhatsApp, use Claude Code on a Mac, and keep thei
 
 > **Read this before you link.** This connects through an unofficial WhatsApp library. WhatsApp's terms do not allow unofficial clients, so a linked number can be suspended. Link a number only if you accept that risk.
 
-## Quick start
-
-In Claude Code on your Mac:
-
-```
-/plugin marketplace add dazzer-io/dazzer-whatsapp
-/plugin install dazzer-whatsapp@dazzer-whatsapp
-/whatsapp
-```
-
-The first `/whatsapp` installs the speech tools, links your number by QR code, and asks which chats to read and which days you work. Full guide, with update and uninstall: [docs/install.md](docs/install.md).
-
-## What you get
+## What you get: an example
 
 Ask "what came in on WhatsApp?" and your AI saves items like these to your Dazzer, and shows you each one:
 
@@ -55,7 +43,7 @@ Held for your yes: 1 item from a family chat.
 | `~/.dazzer/whatsapp/` on your Mac | Everything personal: the linked session, your chosen chats, captured messages, your settings. |
 | Your Dazzer | Business items only, people named, no phone numbers. |
 
-## Promises it keeps
+## What it promises
 
 - **It never sends.** There is no send code anywhere in it.
 - **Only the chats you pick.** Everything else is never read.
@@ -64,9 +52,25 @@ Held for your yes: 1 item from a family chat.
 - **Family stays out.** Items from contacts your Dazzer knows as family wait for your yes.
 - **One number per folder.** Linking a different number moves the previous owner's chats aside.
 
+## Quick start
+
+<!-- generated: install -->
+In a terminal on your Mac, add the plugin, then start Claude Code on its first run:
+
+```sh
+claude plugin marketplace add dazzer-io/dazzer-whatsapp
+claude plugin install dazzer-whatsapp@dazzer-whatsapp
+claude "/whatsapp"
+```
+
+The first `/whatsapp` installs the speech tools, links your number by QR code once you say yes,
+and asks which chats to read and which days you work. Step by step, with update and removal:
+[docs/install/claude-code.md](docs/install/claude-code.md).
+<!-- /generated: install -->
+
 ## More
 
-- [Install, update and uninstall](docs/install.md)
+- [Install, update and remove](docs/install.md), and the [step-by-step guide for Claude Code](docs/install/claude-code.md)
 - [How it works](docs/how-it-works.md)
 - [Why it is built this way](docs/decisions/)
 - [Security policy](SECURITY.md)

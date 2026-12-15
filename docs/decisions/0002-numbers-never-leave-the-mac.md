@@ -11,6 +11,14 @@ A Dazzer Brain is shared with a team. A phone number or WhatsApp chat id saved t
 other member, and a person's contacts did not agree to that. Several people may also link numbers on
 one machine, or re-link a different number into the same folder.
 
+## Considered Options
+
+- **Save messages as they arrive, numbers included.** Simplest, but every member of the team's
+  Brain would hold numbers the contacts never agreed to share.
+- **Ask the AI to leave numbers out.** No code to keep, but one missed instruction leaks a number.
+- **Strip numbers before the AI reads, and block any save that still holds one.** Two guards in
+  code that do not depend on the AI following an instruction.
+
 ## Decision Outcome
 
 Numbers are stripped before the AI sees a message, blocked at the save, and kept per number.

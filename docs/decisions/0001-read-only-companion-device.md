@@ -12,6 +12,17 @@ Dazzer without forwarding messages by hand. WhatsApp's official Business API ser
 numbers talking to customers; it cannot read a person's own chats. The only way to read them is to
 link as a companion device, the way WhatsApp Web does, through an unofficial library.
 
+## Considered Options
+
+- **WhatsApp's official Business API.** Supported and safe for the number, but it serves business
+  numbers talking to customers and cannot read a person's own chats.
+- **Forwarding or exporting chats by hand.** No unofficial client, but it depends on the person
+  remembering, and exports carry every number in the chat.
+- **A hosted service that links for the person.** One place to run, but every linked session and
+  message would sit on a server outside the person's control.
+- **A read-only companion device on the person's own Mac.** Reads the person's own chats, keeps
+  everything on their machine, and needs an unofficial library.
+
 ## Decision Outcome
 
 Link as a companion device with Baileys, on the person's own Mac, and never send.

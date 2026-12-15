@@ -1,0 +1,11 @@
+{
+  "tests": ["tests/*.mjs"],
+  "runtime": [
+    {"glob": "plugins/dazzer-whatsapp/bridge/*.js", "report": null, "runner": "node"},
+    {"glob": "plugins/dazzer-whatsapp/bridge/*.sh", "report": null, "runner": "sh"},
+    {"glob": "plugins/dazzer-whatsapp/hooks/*.mjs", "report": null, "runner": "node"}
+  ],
+  "outside": [
+    {"glob": "scripts/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"}
+  ]
+}

@@ -1,6 +1,8 @@
 // Safety tests: numbers never reach Dazzer, and one number never reads another's
-// chats. Run: node tests/safety.mjs
+// chats. Run: node --test tests/safety.test.mjs
 // Fake ids are assembled at run time so no literal chat id sits in this repo.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -10,8 +12,8 @@ import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'plugins', 'dazzer-whatsapp');
 const BRIDGE = path.join(ROOT, 'bridge');
 const HOOK = path.join(ROOT, 'hooks', 'no-numbers.mjs');
-let failed = 0;
-const ok = (cond, name) => { console.log(`${cond ? 'pass' : 'FAIL'}  ${name}`); if (!cond) failed++; };
+// Each check is computed in order, then reported as one node:test test.
+const ok = (cond, name) => test(name, () => assert.ok(cond));
 
 const fakeId = (digits, host = 's.whatsapp.net') => `${digits}@${host}`;
 const ID_A = fakeId('9725' + '01112233');
@@ -69,5 +71,3 @@ const mm = execFileSync('node', ['-e',
 ok(mm !== 'null', 'the collector would refuse to capture if the old number came back without relinking');
 
 fs.rmSync(home, { recursive: true, force: true });
-console.log(failed ? `\n${failed} failed` : '\nall passed');
-process.exit(failed ? 1 : 0);

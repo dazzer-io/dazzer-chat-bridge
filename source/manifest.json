@@ -1,0 +1,22 @@
+{
+  "name": "dazzer-whatsapp",
+  "version": "0.2.1",
+  "repository": "dazzer-io/dazzer-whatsapp",
+  "tagline": "The business side of your WhatsApp chats, in Dazzer.",
+  "description": "Brings the business side of your WhatsApp chats into Dazzer. Links to your own number, reads only the chats you pick, transcribes voice notes on your Mac, and never sends a message.",
+  "listing": "The business side of your WhatsApp chats, in Dazzer. Reads only the chats you pick, transcribes voice notes on your Mac, never sends a message.",
+  "author": { "name": "Dazzer", "url": "https://dazzer.io" },
+  "license": "MIT",
+  "keywords": ["whatsapp", "dazzer", "memory", "transcription"],
+  "skill": "/whatsapp",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/no-numbers.mjs\"" }
+        ]
+      }
+    ]
+  }
+}
