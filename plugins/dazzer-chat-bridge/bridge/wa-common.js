@@ -32,10 +32,12 @@ const LOG_CAP_BYTES = 15 * 1024 * 1024;   // rotate collector.log past 15 MB
 // or 'israel' (Sun-Thu minus Israeli office-closed days and their eves).
 // alerts.command: optional argv run with the alert text appended, e.g. a Slack
 // sender. Without it an alert is a macOS notification plus a log line.
+// family: chat names (as sweep.js shows them) whose items wait for the person's yes.
 export const DEFAULT_CONFIG = {
   workdays: { mode: 'every-day', days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] },
   port: 4599,
   alerts: { command: null },
+  family: [],
 };
 export function readConfig() {
   let c = {};
@@ -53,7 +55,7 @@ export function writeConfig(patch) {
 }
 export const PORT = Number(process.env.WA_PORT) || readConfig().port || 4599;
 
-// Baileys logger fully silenced: its per-frame debug output was a 2.5 GB log.
+// Baileys logger fully silenced: its per-frame debug output grows to gigabytes.
 // A silent pino emits nothing, so collector.log has ONE writer (our log() below)
 // and can be rotated without a held-fd race. The diagnostic signal that matters
 // (connection state and close codes) is recorded by our own log() instead.
@@ -65,6 +67,9 @@ export function quietLogger() {
 // there is no other writer holding the inode open.
 export function log(line) {
   const stamp = new Date().toISOString();
+  // One entry per line: text from the network (an error message, a chat name) cannot start a fake
+  // entry or carry terminal control codes into the log.
+  line = String(line).replace(/[\u0000-\u001f\u007f]+/g, ' ');
   try {
     let size = 0;
     try { size = fs.statSync(LOG_PATH).size; } catch {}
@@ -113,7 +118,7 @@ export function alert(key, message, minGapMs = 60 * 60 * 1000) {
 // recorded at first link; a different number moves the previous person's files
 // aside (kept, never read again by the collector) before anything is captured.
 export const OWNER_PATH = path.join(HOME, 'owner.json');
-const PERSONAL_FILES = ['whitelist.json', 'chats-cache.json', 'msgs.jsonl', 'gap-reports.jsonl', 'watermark.json', 'pending-approval.jsonl'];
+const PERSONAL_FILES = ['whitelist.json', 'chats-cache.json', 'msgs.jsonl', 'gap-reports.jsonl', 'watermark.json', 'pending-approval.jsonl', 'config.json'];
 export function numberOf(jid) { return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, ''); }
 export function readOwner() { try { return JSON.parse(fs.readFileSync(OWNER_PATH, 'utf8')).number || null; } catch { return null; } }
 // null when the linked number matches the recorded owner (or none is recorded yet).
@@ -140,7 +145,7 @@ export function claimOwner(meJid) {
 }
 
 // Conservative auth pruning. Under a STABLE connection prekeys barely grow; the
-// 13k bloat was thrash generating fresh batches. Backstop only: drop pre-key
+// bloat comes from reconnect thrash generating fresh batches. Backstop only: drop pre-key
 // files older than 14 days once there are more than 1500, always keeping the
 // newest 1000 by id (covers WhatsApp's ~810 server-side set with margin). Never
 // touches session/sender-key/app-state files, which decryption needs.

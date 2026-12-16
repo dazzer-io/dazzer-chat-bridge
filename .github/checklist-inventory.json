@@ -1,11 +1,78 @@
 {
-  "tests": ["tests/*.mjs"],
+  "tests": [
+    "tests/*.mjs"
+  ],
   "runtime": [
-    {"glob": "plugins/dazzer-chat-bridge/bridge/*.js", "report": null, "runner": "node"},
-    {"glob": "plugins/dazzer-chat-bridge/bridge/*.sh", "report": null, "runner": "sh"},
-    {"glob": "plugins/dazzer-chat-bridge/hooks/*.mjs", "report": null, "runner": "node"}
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/redact.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/watch.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/panel.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/transcribe.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/wa-common.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/workdays.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/sweep.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/pending.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/hooks/no-numbers.mjs",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/collector.js",
+      "report": null,
+      "runner": "node, as a child process: the test starts it the way launchd or the person would, and node's test coverage reads only the test's own process"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/setup.js",
+      "report": null,
+      "runner": "node, as a child process: the test starts it the way launchd or the person would, and node's test coverage reads only the test's own process"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/link.js",
+      "report": null,
+      "runner": "node, run only by link.sh against a live WhatsApp account; its local-only guard is panel.js, covered in tests/panel.test.mjs"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/*.sh",
+      "report": null,
+      "runner": "bash, run by tests/first-run.test.mjs and tests/deploy.test.mjs; bash writes no coverage report"
+    }
   ],
   "outside": [
-    {"glob": "scripts/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"}
+    {
+      "glob": "scripts/*.mjs",
+      "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"
+    }
   ]
 }

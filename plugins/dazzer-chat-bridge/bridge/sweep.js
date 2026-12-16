@@ -14,8 +14,9 @@
 //   node sweep.js --gaps              day-off catch-up reports
 import fs from 'fs';
 import path from 'path';
-import { HOME, AUTH_DIR, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH } from './wa-common.js';
+import { HOME, AUTH_DIR, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, readConfig } from './wa-common.js';
 import { redactNumbers, isNumberish } from './redact.js';
+import { makeCanon } from './watch.js';
 
 const WATERMARK_PATH = path.join(HOME, 'watermark.json');
 const arg = process.argv[2];
@@ -57,20 +58,16 @@ if (arg === '--gaps') {
 // i.e. a chat that is active but being dropped.
 if (arg === '--coverage') {
   let wl = []; try { wl = JSON.parse(fs.readFileSync(WHITELIST_PATH, 'utf8')).chats || []; } catch {}
-  const phoneOf = (id) => {
-    if (!id.endsWith('@lid')) return id;
-    const lid = id.slice(0, -4).split(':')[0];
-    try { const p = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, `lid-mapping-${lid}_reverse.json`), 'utf8')); return p ? `${p}@s.whatsapp.net` : id; } catch { return id; }
-  };
+  const canon = makeCanon(AUTH_DIR);
   const iso = (s) => new Date(s * 1000).toISOString();
   const seenText = {};
   for (const [id, v] of Object.entries(cache)) {
     if (!v || !v.textTs) continue;
-    const k = phoneOf(id);
+    const k = canon(id);
     seenText[k] = Math.max(seenText[k] || 0, v.textTs);
   }
   const saved = {};
-  for (const r of rows) saved[r.chat] = Math.max(saved[r.chat] || 0, r.ts || 0);
+  for (const r of rows) saved[canon(r.chat)] = Math.max(saved[canon(r.chat)] || 0, r.ts || 0);
   // A sighting older than a week with nothing seen after it is one old message
   // that was missed (often sent before the chat was chosen), on a chat that has
   // been quiet since: not a live gap, so it goes in old_unsaved, never in gaps.
@@ -79,12 +76,13 @@ if (arg === '--coverage') {
   const gaps = [];
   const old_unsaved = [];
   let tracked = 0;
-  for (const c of wl) {
+  for (const chosenId of wl) {
+    const c = canon(chosenId);
     const s = seenText[c] || 0;
     if (!s) continue;
     tracked++;
     if (s > (saved[c] || 0) + 60) {
-      const entry = { chat: chatLabel(c), last_text_seen: iso(s), last_saved: saved[c] ? iso(saved[c]) : null };
+      const entry = { chat: chatLabel(chosenId), last_text_seen: iso(s), last_saved: saved[c] ? iso(saved[c]) : null };
       (now - s > WEEK ? old_unsaved : gaps).push(entry);
     }
   }
@@ -112,17 +110,22 @@ const fresh = rows.filter(r => {
 });
 const byChat = {};
 for (const r of fresh) (byChat[r.chat] ||= []).push(r);
+const family = new Set((readConfig().family || []).map(n => String(n).trim().toLowerCase()));
 const out = {
   since: new Date(since * 1000).toISOString(),
   newest_ts: fresh.reduce((m, r) => Math.max(m, r.ts || 0), 0) || null,
   total_messages: fresh.length,
   chats: {},
+  // Chats the person marked as family: hold every item from them for their yes.
+  hold_for_yes: [],
 };
 for (const [chat, msgs] of Object.entries(byChat)) {
   // Voice notes are written when their transcription finishes, so they land out
   // of order in the log. Sort so each chat reads as the conversation happened.
   msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  out.chats[chatLabel(chat)] = msgs.map(m => {
+  const label = chatLabel(chat);
+  if (family.has(label.toLowerCase()) && !out.hold_for_yes.includes(label)) out.hold_for_yes.push(label);
+  out.chats[label] = msgs.map(m => {
     const r = { at: m.at, from: senderLabel(m.from, chat), text: redactNumbers(m.text) };
     // A name or figure heard from speech is less reliable than one that was typed.
     if (m.kind === 'voice') r.voice_note = m.untranscribed ? 'not transcribed' : `transcribed, ${m.secs || 0}s`;

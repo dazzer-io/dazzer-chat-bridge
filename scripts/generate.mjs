@@ -31,8 +31,9 @@ const installSection = [
   `claude "${src.skill}"`,
   '```',
   '',
-  `The first \`${src.skill}\` installs the speech tools, links your number by QR code once you say yes,`,
-  'and asks which chats to read and which days you work. Step by step, with update and removal:',
+  `You need a Dazzer account (access is by request at dazzer.io), connected to Claude Code. The first \`${src.skill}\` checks that, installs the`,
+  'speech tools, links your number by QR code once you say yes, and asks which chats to read and',
+  'which days you work. Step by step, with connecting Dazzer, update and removal:',
   '[docs/install/claude-code.md](docs/install/claude-code.md).',
   CLOSE,
 ].join('\n');

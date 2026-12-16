@@ -1,21 +1,34 @@
 // Blocks any save to Dazzer that carries a phone number or a WhatsApp chat id.
 // Dazzer is shared with the rest of the team, so a number saved there passes to
 // every other account. People are saved by name; the number stays on this Mac.
+//
+// Which tools: Dazzer's save tools only (remember, remember_many, track,
+// hand_over, checkpoint), on a connection whose name holds "dazzer" (as Claude
+// Code names one added by address or from a Claude account), or on one the
+// Claude desktop app names by an opaque id, since there the name is not shown.
+// Another product's tools are never touched. hooks.json holds the same rule as
+// its matcher, so the hook does not even start for other tools.
+//
+// Fails closed: input it cannot read is refused, never waved through.
 import { hasNumber } from '../bridge/redact.js';
 
-const SAVE_TOOLS = /__(remember|remember_many|track|hand_over|contribute|checkpoint)$/;
+const SAVES = '(?:remember|remember_many|track|hand_over|checkpoint)';
+const DAZZER_SAVE = new RegExp(`^mcp__(?:[^ ]*dazzer[^ ]*|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__${SAVES}$`, 'i');
+
+const deny = (reason) => {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
+  process.exit(0);
+};
+
 let data = '';
-process.stdin.on('data', d => data += d);
+process.stdin.on('data', d => { data += d; });
 process.stdin.on('end', () => {
   let input;
-  try { input = JSON.parse(data); } catch { process.exit(0); }
-  const tool = String(input.tool_name || '');
-  if (!SAVE_TOOLS.test(tool)) process.exit(0);
-  if (!hasNumber(JSON.stringify(input.tool_input || {}))) process.exit(0);
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'deny',
-    permissionDecisionReason: 'Blocked by the Dazzer Chat Bridge plugin: this save contains a phone number or a WhatsApp chat id. Dazzer is shared with the team, so numbers never go there. Refer to the person by name and save again.',
-  } }));
-  process.exit(0);
+  try { input = JSON.parse(data); } catch { input = null; }
+  if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.tool_name !== 'string') {
+    deny('Blocked by the Dazzer Chat Bridge plugin: it could not read this save to check it for phone numbers, so it did not let it through. Try the save again.');
+  }
+  if (!DAZZER_SAVE.test(input.tool_name)) process.exit(0);
+  if (!hasNumber(JSON.stringify(input.tool_input ?? {}))) process.exit(0);
+  deny('Blocked by the Dazzer Chat Bridge plugin: this save contains a phone number or a WhatsApp chat id. Dazzer is shared with the team, so numbers never go there. Refer to the person by name and save again. If the figure is not a phone number (an order or account number), write it in words or leave it out.');
 });

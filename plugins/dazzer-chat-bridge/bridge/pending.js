@@ -1,8 +1,10 @@
 // Items pulled from a chat with a known family contact wait here, on this Mac,
 // until the owner approves or drops each one. Nothing here is ever saved to
 // Dazzer without that approval.
-//   node pending.js add '<json: {chat, summary, quote, at}>'
+//   node pending.js add --file <file>          (a JSON file {chat, summary, quote, at})
 //   node pending.js list
+// Chat text is untrusted, so an item never travels inside a shell command: the
+// agent writes it to a file with its own file tool and passes only the path.
 //   node pending.js done <id> [<id>...]       (approved and saved, or dropped)
 import fs from 'fs';
 import path from 'path';
@@ -15,7 +17,12 @@ const write = (items) => fs.writeFileSync(PENDING, items.map(i => JSON.stringify
 const [cmd, ...rest] = process.argv.slice(2);
 
 if (cmd === 'add') {
-  const it = JSON.parse(rest.join(' '));
+  if (rest[0] !== '--file' || !rest[1]) {
+    console.error('usage: node pending.js add --file <file>   (write the item as JSON to the file first, never inline)');
+    process.exit(2);
+  }
+  const it = JSON.parse(fs.readFileSync(rest[1], 'utf8'));
+  if (!it || typeof it !== 'object' || Array.isArray(it)) { console.error('the file must hold one JSON object'); process.exit(2); }
   const items = read();
   const id = String((items.reduce((m, i) => Math.max(m, Number(i.id) || 0), 0)) + 1);
   const clean = Object.fromEntries(Object.entries(it).map(([k, v]) => [k, typeof v === 'string' ? redactNumbers(v) : v]));

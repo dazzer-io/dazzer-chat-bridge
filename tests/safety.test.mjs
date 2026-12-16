@@ -16,8 +16,8 @@ const HOOK = path.join(ROOT, 'hooks', 'no-numbers.mjs');
 const ok = (cond, name) => test(name, () => assert.ok(cond));
 
 const fakeId = (digits, host = 's.whatsapp.net') => `${digits}@${host}`;
-const ID_A = fakeId('9725' + '01112233');
-const ID_B = fakeId('9725' + '04445566');
+const ID_A = fakeId('1415' + '555' + '0101');
+const ID_B = fakeId('1415' + '555' + '0102');
 const GROUP = fakeId('1203630' + '00000001', 'g.us');
 
 // 1. The save guard
@@ -25,13 +25,13 @@ function hook(tool, input) {
   const r = spawnSync('node', [HOOK], { input: JSON.stringify({ tool_name: tool, tool_input: input }) });
   return String(r.stdout).includes('"deny"');
 }
-ok(!hook('mcp__x__remember', { text: 'Bar said the deal closes Nov 3' }), 'a clean save passes');
-ok(hook('mcp__x__remember', { text: 'Call Dana on 054-' + '123-4567' }), 'a local mobile number is blocked');
-ok(hook('mcp__x__remember', { text: 'x', source: `from ${ID_A}` }), 'a chat id is blocked');
-ok(hook('mcp__x__remember', { text: '+44 7700 ' + '900123 is his UK line' }), 'a +country number is blocked');
-ok(hook('mcp__x__track', { title: 'ping 054' + '1234567' }), 'a number in a work item is blocked');
-ok(!hook('mcp__x__recall', { query: '054-' + '123-4567' }), 'a lookup is not a save, so it passes');
-ok(!hook('mcp__x__remember', { text: 'Decided 2026-10-20, record 302644, a $1,500,000 round' }), 'dates, record numbers and money pass');
+ok(!hook('mcp__dazzer__remember', { text: 'Bar said the deal closes Nov 3' }), 'a clean save passes');
+ok(hook('mcp__dazzer__remember', { text: 'Call Dana on 415-' + '555-' + '0103' }), 'a local mobile number is blocked');
+ok(hook('mcp__dazzer__remember', { text: 'x', source: `from ${ID_A}` }), 'a chat id is blocked');
+ok(hook('mcp__dazzer__remember', { text: '+44 20 ' + '7946 ' + '0958 is his UK line' }), 'a +country number is blocked');
+ok(hook('mcp__dazzer__track', { title: 'ping 415' + '555' + '0104' }), 'a number in a work item is blocked');
+ok(!hook('mcp__dazzer__recall', { query: '415-' + '555-' + '0103' }), 'a lookup is not a save, so it passes');
+ok(!hook('mcp__dazzer__remember', { text: 'Decided 2026-10-20, record 302644, a $1,500,000 round' }), 'dates, record numbers and money pass');
 
 // 2. The reader never prints a number
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-safety-'));
@@ -43,9 +43,9 @@ fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({
   [GROUP]: { name: 'Deal room' },
 }));
 const msgs = [
-  { chat: ID_A, ts: now - 60, at: '', from: 'Bar', text: 'Term sheet Thursday. My cell is 054-' + '777-8888' },
+  { chat: ID_A, ts: now - 60, at: '', from: 'Bar', text: 'Term sheet Thursday. My cell is 415-' + '555-' + '0105' },
   { chat: ID_B, ts: now - 50, at: '', from: ID_B.split('@')[0], text: `forwarding ${ID_A}` },
-  { chat: GROUP, ts: now - 40, at: '', from: ID_A, text: 'call +1 415 ' + '555 0100' },
+  { chat: GROUP, ts: now - 40, at: '', from: ID_A, text: 'call +1 415 ' + '555 ' + '0100' },
 ];
 fs.writeFileSync(path.join(home, 'msgs.jsonl'), msgs.map(m => JSON.stringify(m)).join('\n') + '\n');
 const out = execFileSync('node', [path.join(BRIDGE, 'sweep.js'), String(now - 3600)], { env }).toString();
@@ -58,15 +58,15 @@ fs.writeFileSync(path.join(home, 'whitelist.json'), JSON.stringify({ chats: [ID_
 const claim = (jid) => execFileSync('node', ['-e',
   `import('${path.join(BRIDGE, 'wa-common.js')}').then(m => console.log(JSON.stringify({ moved: m.claimOwner(${JSON.stringify(jid)}), mismatch: m.ownerMismatch(${JSON.stringify(jid)}) })))`,
 ], { env }).toString().trim().split('\n').pop();
-const first = JSON.parse(claim('9725' + '09990000:12' + '@' + 's.whatsapp.net'));
+const first = JSON.parse(claim('1415' + '555' + '0106:12' + '@' + 's.whatsapp.net'));
 ok(first.moved === null || fs.existsSync(first.moved), 'first link records the owner');
-const again = JSON.parse(claim('9725' + '09990000:14' + '@' + 's.whatsapp.net'));
+const again = JSON.parse(claim('1415' + '555' + '0106:14' + '@' + 's.whatsapp.net'));
 ok(again.moved === null && fs.existsSync(path.join(home, 'whitelist.json')), 'relinking the same number keeps its chats');
-const other = JSON.parse(claim('9725' + '08880000:3' + '@' + 's.whatsapp.net'));
+const other = JSON.parse(claim('1415' + '555' + '0107:3' + '@' + 's.whatsapp.net'));
 ok(other.moved && !fs.existsSync(path.join(home, 'whitelist.json')) && fs.existsSync(path.join(other.moved, 'whitelist.json')),
   "a different number gets an empty chat list; the previous owner's is moved aside");
 const mm = execFileSync('node', ['-e',
-  `import('${path.join(BRIDGE, 'wa-common.js')}').then(m => console.log(JSON.stringify(m.ownerMismatch('9725' + '09990000:12' + '@' + 's.whatsapp.net'))))`,
+  `import('${path.join(BRIDGE, 'wa-common.js')}').then(m => console.log(JSON.stringify(m.ownerMismatch('1415' + '555' + '0106:12' + '@' + 's.whatsapp.net'))))`,
 ], { env }).toString().trim().split('\n').pop();
 ok(mm !== 'null', 'the collector would refuse to capture if the old number came back without relinking');
 

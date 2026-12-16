@@ -1,21 +1,83 @@
 // Phone numbers and WhatsApp chat ids never leave this machine. Everything the
 // bridge hands to an assistant (and so, potentially, to Dazzer, which other
 // people read) passes through here first. People are named, never numbered.
-const PATTERNS = [
-  /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g,   // WhatsApp chat ids
-  /\+\d[\d\s\-().]{7,16}\d/g,                                       // +country numbers
-  /\b(?:972|0)[-\s]?5\d[-\s]?\d{3}[-\s]?\d{4}\b/g,                  // Israeli mobiles
-  /(?<![\d.,])\d{10,15}(?![\d.,])/g,                                // bare long digit runs
+//
+// What counts as a phone number, so the promise in the README is exact:
+//   - a WhatsApp chat id (digits, then @ and s.whatsapp.net, lid, g.us or c.us);
+//   - anything starting with + and holding 7 to 15 digits, with spaces, dashes,
+//     dots or brackets between them;
+//   - 7 to 15 digits written with spaces, dashes, dots or brackets between groups,
+//     in any country's grouping, landlines included, and a full stop or comma
+//     straight after it does not hide it;
+//   - 10 to 15 digits written with nothing between them.
+// Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026),
+// year ranges (2025-2026), amounts grouped in thousands (1,500,000, 1.500.000,
+// 1 500 000), times, lists of figures with two or more lone digits (0 0 820 200),
+// and any figure under 7 digits.
+const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
+// A run that may be a number: an optional +, an optional opening bracket, then
+// digits with spaces, dashes, dots and brackets between them. It never starts
+// inside a word or a longer figure, and never ends where a digit follows.
+const RUN = /(?<![\w.,])(?:\+\s?)?\(?\d[\d\s().-]*\d(?!\d)/g;
+
+const DATE = [
+  /^\d{4}[-.]\d{1,2}[-.]\d{1,2}$/,             // 2026-03-03
+  /^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$/,           // 16.12.2026, 03-03-26
+];
+const YEARS = /^(?:19|20)\d\d\s?-\s?(?:19|20)\d\d$/;  // 2025-2026
+const THOUSANDS = [
+  /^\d{1,3}(?:[.,]\d{3})+$/,                   // 1.500.000
+  /^\d{1,2}(?: \d{3})+$/,                      // 1 500 000 (a 3-digit first group reads as a phone)
 ];
 
+function isPhone(run) {
+  const s = run.trim();
+  const digits = s.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return false;
+  if (s.startsWith('+')) return true;
+  if (/^\d+$/.test(s)) return digits.length >= 10;
+  const bare = s.replace(/^\(|\)$/g, '');
+  if (DATE.some(rx => rx.test(bare)) || YEARS.test(bare) || THOUSANDS.some(rx => rx.test(bare))) return false;
+  // Two or more lone digits among the groups reads as a list of figures (0 0 820 200), not a number.
+  if (s.split(/[\s().-]+/).filter(g => g.length === 1).length >= 2) return false;
+  return true;
+}
+
+// [start, end) of every phone number in text. A run that is not one as a whole
+// (a date followed by a number, say) is tried again from its next group.
+function phoneSpans(text) {
+  const spans = [];
+  for (const m of text.matchAll(RUN)) {
+    let start = m.index, run = m[0];
+    while (run) {
+      if (isPhone(run)) { spans.push([start, start + run.length]); break; }
+      const gap = run.search(/\s+\S/);
+      if (gap === -1) break;
+      const skip = run.slice(gap).search(/\S/) + gap;
+      start += skip; run = run.slice(skip);
+      const again = run.match(/^(?:\+\s?)?\(?\d[\d\s().-]*\d/);
+      run = again ? again[0] : '';
+    }
+  }
+  return spans;
+}
+
 export function redactNumbers(text) {
-  let out = String(text ?? '');
-  for (const rx of PATTERNS) out = out.replace(rx, '[number removed]');
+  let out = String(text ?? '').replace(CHAT_ID, '[number removed]');
+  const spans = phoneSpans(out);
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const [a, b] = spans[i];
+    out = out.slice(0, a) + '[number removed]' + out.slice(b);
+  }
   return out;
 }
 
 export function hasNumber(text) {
-  return PATTERNS.some(rx => { rx.lastIndex = 0; const hit = rx.test(String(text ?? '')); rx.lastIndex = 0; return hit; });
+  const s = String(text ?? '');
+  CHAT_ID.lastIndex = 0;
+  const id = CHAT_ID.test(s);
+  CHAT_ID.lastIndex = 0;
+  return id || phoneSpans(s).length > 0;
 }
 
 // A label that is only a number or an id (no name was ever seen for it).

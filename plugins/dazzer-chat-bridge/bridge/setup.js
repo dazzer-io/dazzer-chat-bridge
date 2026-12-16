@@ -7,6 +7,11 @@
 //   node setup.js workdays weekly mon,tue,wed,thu,fri
 //   node setup.js alerts-command <argv...>     (empty to clear)
 //   node setup.js check-day [YYYY-MM-DD]
+//   node setup.js accept-risk                  (only after the person said yes to the account risk)
+//   node setup.js family add|remove <chat name>  (chats whose items wait for the person's yes)
+//   node setup.js family list
+import fs from 'fs';
+import path from 'path';
 import { HOME, readConfig, writeConfig } from './wa-common.js';
 import { workdayVerdict, ensureIsraeliHolidays } from './workdays.js';
 
@@ -35,6 +40,23 @@ if (cmd === 'workdays') {
 } else if (cmd === 'check-day') {
   const d = rest[0] ? new Date(`${rest[0]}T12:00:00`) : new Date();
   console.log(JSON.stringify(workdayVerdict(d)));
+} else if (cmd === 'accept-risk') {
+  // The record that the person read the account risk and said yes. link.sh
+  // refuses to run without it.
+  const file = path.join(HOME, 'consent.json');
+  fs.writeFileSync(file, JSON.stringify({ acceptedAt: new Date().toISOString(), notice: 'unofficial client; the number can be suspended or banned; not affiliated with WhatsApp or Meta; reads only, never sends' }, null, 2), { mode: 0o600 });
+  console.log(JSON.stringify({ recorded: file }));
+} else if (cmd === 'family') {
+  // Kept on this Mac only. A brand-new Dazzer knows nobody's family, so this list
+  // is what makes "items from family wait for your yes" true from the first day.
+  const [op, ...words] = rest;
+  const name = words.join(' ').trim();
+  const now = new Set(readConfig().family || []);
+  if (op === 'add' && name) now.add(name);
+  else if (op === 'remove' && name) now.delete(name);
+  else if (op !== 'list') fail('family add <chat name> | family remove <chat name> | family list');
+  if (op !== 'list') writeConfig({ family: [...now] });
+  console.log(JSON.stringify({ family: [...now] }));
 } else if (cmd === 'show' || !cmd) {
   console.log(JSON.stringify({ home: HOME, ...readConfig() }, null, 2));
 } else fail(`unknown command: ${cmd}`);

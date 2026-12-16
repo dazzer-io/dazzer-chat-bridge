@@ -16,5 +16,8 @@
     "pino": "^10.4.0"
   },
   "private": true,
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
 }

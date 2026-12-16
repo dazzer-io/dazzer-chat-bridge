@@ -1,10 +1,10 @@
 # Install, update and remove
 
-The plugin runs in Claude Code on a Mac. It needs Node.js and Homebrew; the first run installs
-ffmpeg and whisper.cpp with Homebrew and downloads a speech model of about 1.6 GB once.
+The plugin runs in Claude Code on a Mac. It needs Node.js 20 or newer and Homebrew; the first run
+installs ffmpeg and whisper.cpp with Homebrew and downloads a speech model of about 1.6 GB once.
 
-You also need a Dazzer Brain connected to Claude Code, which is where the business items are saved.
-See [dazzer.io](https://dazzer.io).
+You also need a Dazzer account, connected to Claude Code, which is where the business items are
+saved. The guide below connects it first, in one step.
 
 | Tool | Guide |
 | --- | --- |

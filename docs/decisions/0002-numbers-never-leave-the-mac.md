@@ -23,12 +23,18 @@ one machine, or re-link a different number into the same folder.
 
 Numbers are stripped before the AI sees a message, blocked at the save, and kept per number.
 
-- The reader names chats and senders and removes numbers from message text.
-- A plugin hook denies any save to Dazzer (remember, track, hand over, checkpoint) whose input holds
-  a phone number or chat id, and tells the AI to use the name.
+- The reader names chats and senders and removes numbers from message text. What counts as a
+  number is written at the top of `bridge/redact.js` and tested in `tests/numbers.test.mjs`: any
+  number with a + and 7 to 15 digits, 7 to 15 digits grouped with spaces, dashes, dots or brackets
+  in any country's style, 10 to 15 digits written together, and WhatsApp chat ids. Dates, year
+  ranges, amounts grouped in thousands and times are left alone.
+- A plugin hook denies any save to Dazzer (remember, remember_many, track, hand over, checkpoint)
+  whose input holds a phone number or chat id, and tells the AI to use the name. It acts on Dazzer's
+  connection only, never on another product's tools, and when it cannot read a save it refuses it.
 - A folder belongs to the number first linked into it. Linking a different number moves the earlier
   files aside, and the collector refuses to capture into another number's folder.
-- Items from contacts Dazzer knows as family wait on the Mac for the owner's approval.
+- Items from chats the owner marks as family, and from contacts Dazzer knows as family, wait on the
+  Mac for the owner's approval.
 - The repository's git hooks and CI refuse any committed phone number, chat id or personal data
   file. Test numbers are assembled at run time.
 

@@ -1,10 +1,10 @@
 // Local speech-to-text for WhatsApp voice notes. Runs entirely on this machine:
 // ffmpeg converts the note, whisper.cpp transcribes it, the audio is deleted.
-// Nothing is uploaded anywhere: raw messages never leave the machine, and that
-// covers audio exactly as it covers text.
+// The audio is never uploaded anywhere. The transcript is text like any other
+// message: the person's AI reads it, with numbers removed, when it reads the chat.
 //
 // Serial by design: a history replay after a relink can deliver hundreds of
-// notes at once, and one whisper process per note would melt the machine. One
+// notes at once, and one whisper process per note would overload the Mac. One
 // at a time, oldest first.
 import fs from 'fs';
 import os from 'os';
@@ -12,10 +12,20 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { log } from './wa-common.js';
 
-const WHISPER = process.env.WA_WHISPER_BIN || '/opt/homebrew/bin/whisper-cli';
+// Homebrew lives in /opt/homebrew on Apple silicon and /usr/local on Intel Macs;
+// install.sh checks the same places, so "ready" there means ready here.
+const BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
+export function findTool(name, dirs = [...BREW_DIRS, ...String(process.env.PATH || '').split(':')]) {
+  for (const d of dirs) {
+    if (!d) continue;
+    const p = path.join(d, name);
+    try { fs.accessSync(p, fs.constants.X_OK); return p; } catch {}
+  }
+  return path.join(BREW_DIRS[0], name);   // where it would be; reported as missing
+}
+const WHISPER = process.env.WA_WHISPER_BIN || findTool('whisper-cli');
 const MODEL = process.env.WA_WHISPER_MODEL || path.join(os.homedir(), '.cache/whisper/ggml-large-v3-turbo.bin');
-const FFMPEG = process.env.WA_FFMPEG_BIN || '/opt/homebrew/bin/ffmpeg';
-const TMP = path.join(os.tmpdir(), 'dazzer-wa-voice');
+const FFMPEG = process.env.WA_FFMPEG_BIN || findTool('ffmpeg');
 const PROC_TIMEOUT_MS = 10 * 60 * 1000;
 
 export function transcriberReady() {
@@ -48,19 +58,21 @@ async function transcribeNow(buf, tag) {
     const s = transcriberState();
     throw new Error(`transcriber not ready (whisper:${s.whisper} model:${s.model} ffmpeg:${s.ffmpeg})`);
   }
-  fs.mkdirSync(TMP, { recursive: true });
-  const base = path.join(TMP, `wa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  // A private folder made fresh for this note (only this user can open it), so
+  // no other account on the Mac can read the audio or plant a file in its place.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dazzer-voice-'));
+  const base = path.join(dir, 'note');
   const src = `${base}.src`;
   const wav = `${base}.wav`;
   const outPrefix = base;
   const txt = `${base}.txt`;
   try {
-    fs.writeFileSync(src, buf);
+    fs.writeFileSync(src, buf, { mode: 0o600 });
     // WhatsApp voice notes are opus in ogg; whisper wants 16 kHz mono PCM.
     await run(FFMPEG, ['-nostdin', '-y', '-loglevel', 'error', '-i', src, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav]);
     await run(WHISPER, [
       '-m', MODEL, '-f', wav,
-      '-l', 'auto',          // chats often mix languages (Hebrew and English)
+      '-l', 'auto',          // chats often mix languages
       '-otxt', '-of', outPrefix,
       '-nt', '-np',
       '-t', String(Math.max(2, Math.min(8, os.cpus().length - 2))),
@@ -70,7 +82,7 @@ async function transcribeNow(buf, tag) {
     return text;
   } finally {
     // The audio never persists past the transcription attempt.
-    for (const f of [src, wav, txt]) { try { fs.unlinkSync(f); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 

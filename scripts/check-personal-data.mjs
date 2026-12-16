@@ -6,7 +6,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import { hasNumber } from '../plugins/dazzer-chat-bridge/bridge/redact.js';
 
-const PERSONAL = /(^|\/)(whitelist\.json|msgs\.jsonl|chats-cache\.json|creds\.json|owner\.json|pending-approval\.jsonl|watermark\.json|status\.json|holidays-il\.json)$|(^|\/)auth(\.[^/]*)?\//;
+const PERSONAL = /(^|\/)(whitelist\.json|msgs\.jsonl|chats-cache\.json|creds\.json|owner\.json|pending-approval\.jsonl|watermark\.json|status\.json|holidays-il\.json|consent\.json|panel-token|config\.json)$|(^|\/)auth(\.[^/]*)?\//;
 const SKIP = /(^|\/)(node_modules\/|package-lock\.json$)/;
 const staged = process.argv.includes('--staged');
 const files = execFileSync('git', staged ? ['diff', '--cached', '--name-only', '--diff-filter=ACMR'] : ['ls-files'])

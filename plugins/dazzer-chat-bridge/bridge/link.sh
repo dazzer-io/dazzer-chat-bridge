@@ -11,6 +11,9 @@
 # On a failed link it restores the previous session, so capture is never left down.
 # Read-only throughout: it never sends a WhatsApp message.
 #
+# The person must have said yes to the account risk first (node setup.js
+# accept-risk); without it this prints the warning and changes nothing.
+#
 # Overrides (used to test a second number without touching a live bridge):
 #   WA_HOME   data folder        (default ~/.dazzer/whatsapp)
 #   WA_PORT   local panel port   (default 4599)
@@ -22,8 +25,28 @@ PORT="${WA_PORT:-4599}"
 LABEL="${WA_LABEL:-io.dazzer.whatsapp}"
 UID_NUM="$(id -u)"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
+
+# Nothing happens on the account until the person has read the risk and said yes.
+# Their yes is recorded by `node setup.js accept-risk`; this checks it before
+# stopping, moving or starting anything.
+if [ ! -s "$WA_HOME/consent.json" ]; then
+  cat <<'WARN'
+Not linked: the person has not said yes to the risk yet. Show them this first:
+
+  This connects through an unofficial WhatsApp library. WhatsApp's terms do not
+  allow unofficial clients, so a linked number can be suspended or banned.
+  Dazzer Chat Bridge is not affiliated with, authorised or endorsed by WhatsApp
+  or Meta. It reads, and it never sends a message or marks one read. Link a
+  number only if you accept that risk.
+
+Only if they say yes: node setup.js accept-risk, then run link.sh again.
+WARN
+  exit 3
+fi
+
 NODE="$(command -v node)"
-[ -n "$NODE" ] || { echo "Node.js is not installed. Install it (brew install node) and run this again."; exit 1; }
+[ -n "$NODE" ] || { echo "Node.js is not installed. Install Node.js 20 or newer (brew install node) and run this again."; exit 1; }
+"$NODE" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' || { echo "Node.js $("$NODE" -v) is too old: this needs Node.js 20 or newer (brew upgrade node)."; exit 1; }
 mkdir -p "$WA_HOME" && chmod 700 "$WA_HOME"
 
 echo "==> Stopping the collector so nothing races the link..."
@@ -36,7 +59,7 @@ AUTH="$WA_HOME/auth"
 BK=""
 if [ -d "$AUTH" ]; then
   BK="$WA_HOME/auth.previous-$(date +%Y%m%dT%H%M%S)"
-  echo "==> Backing up the current session (kept, never reused)..."
+  echo "==> Backing up the current session (restored if this link fails)..."
   mv "$AUTH" "$BK"
 fi
 mkdir -p "$AUTH"
@@ -67,10 +90,14 @@ if [ $RC -ne 0 ]; then
 fi
 
 echo
+# The link worked, so older sessions are no longer needed. Their keys are deleted,
+# never left on disk; the one just replaced goes too.
+for old in "$WA_HOME"/auth.previous-* "$WA_HOME"/auth.failedlink-*; do
+  [ -e "$old" ] && rm -rf "$old"
+done
+
 echo "==> Starting the collector in the background..."
-# The job runs through a stable link to the current code, so a plugin update
-# (which moves the code) only needs install.sh to re-point it.
-ln -sfn "$BRIDGE" "$WA_HOME/app"
+WA_HOME="$WA_HOME" WA_NODE="$NODE" bash "$BRIDGE/deploy.sh" || exit 1
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -79,16 +106,17 @@ cat > "$PLIST" <<PLIST
 <dict>
   <key>Label</key><string>${LABEL}</string>
   <key>ProgramArguments</key>
-  <array><string>${NODE}</string><string>${WA_HOME}/app/collector.js</string></array>
+  <array><string>/bin/bash</string><string>${WA_HOME}/app/run.sh</string></array>
   <key>WorkingDirectory</key><string>${WA_HOME}/app</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>WA_HOME</key><string>${WA_HOME}</string>
     <key>WA_PORT</key><string>${PORT}</string>
-    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PATH</key><string>$(dirname "$NODE"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
   <key>StandardOutPath</key><string>${WA_HOME}/launchd.out.log</string>
   <key>StandardErrorPath</key><string>${WA_HOME}/launchd.out.log</string>
 </dict>

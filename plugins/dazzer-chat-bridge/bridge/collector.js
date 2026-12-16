@@ -6,17 +6,19 @@
 //     loop (stops thrashing, raises an alert) instead of spinning to death,
 //   - NEVER requests a pairing code (that is link.js's job): a bad half-paired
 //     session can no longer be poisoned from here,
-//   - exposes a REAL status (last-captured timestamp + connection state) so the
-//     daily sweep stops trusting a meaningless /health "ok",
+//   - exposes a real status (last-captured timestamp and connection state), so a
+//     reader can tell "nothing came in" from "nothing was captured",
 //   - keeps its own log size-capped and prunes the auth key store.
 // Read-only: no send path is imported anywhere.
 import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, fetchLatestWaWebVersion, DisconnectReason, downloadMediaMessage } from '@whiskeysockets/baileys';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
-import { AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch } from './wa-common.js';
+import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch } from './wa-common.js';
 import { workdayVerdict, gateEnabled, dayKey, ensureIsraeliHolidays } from './workdays.js';
 import { queueTranscription, transcriberReady, transcriberState, fmtSecs } from './transcribe.js';
+import { localOnly, makeToken, tokenOk } from './panel.js';
+import { makeCanon, silentAlertDue, gapReport, backfillStep } from './watch.js';
 
 const wlPath = WHITELIST_PATH;
 const cachePath = CHATS_CACHE_PATH;
@@ -34,12 +36,14 @@ const STALE_OPEN_MS = 10 * 60 * 1000; // never reached 'open' this long -> alert
 // which days those are (workdays.js). On a day off the socket is CLOSED (never
 // logged out, so the link survives) and the collector idles; on the next working
 // day it reconnects and WhatsApp delivers what queued while it was away.
-// Kill switch: WA_WORKDAY_GATE=off.
+// Kill switch: WA_WORKDAY_GATE=off. The setting is read again every minute, so a
+// change made with setup.js takes effect without a restart.
 const GATE_ON = gateEnabled();
 const GATE_TICK_MS = 60 * 1000;
 const GAP_REPORT_DELAY_MS = 15 * 60 * 1000;   // let the offline queue drain before judging it
 
 function whitelistSet(){ try { return new Set(JSON.parse(fs.readFileSync(wlPath,'utf8')).chats||[]); } catch { return new Set(); } }
+function chosenCanon(){ return new Set([...whitelistSet()].map(id => canon(id))); }
 function textOf(m){ const x=m.message||{}; return x.conversation||x.extendedTextMessage?.text||x.imageMessage?.caption||x.videoMessage?.caption||''; }
 // Unwrap the envelopes WhatsApp puts around a message (disappearing, view-once)
 // so a voice note inside one is still seen as a voice note.
@@ -52,42 +56,18 @@ function contentOf(m){
   }
   return x || {};
 }
-// A voice note (or any audio attachment). Before 2026-09-15 these fell through
-// textOf() as an empty string and were dropped one line into captureMessage -
-// before the whitelist check and before the coverage sighting: so a chat that
-// only ever sent voice notes read as quiet instead of as a gap.
+// A voice note (or any audio attachment). textOf() reads it as an empty string,
+// so it is picked up here; otherwise a chat that only sends voice notes would
+// read as quiet instead of as a gap.
 function voiceOf(m){
   const a = contentOf(m).audioMessage;
   if (!a) return null;
   return { seconds: Number(a.seconds) || 0, ptt: !!a.ptt };
 }
 const lastKey = new Map(); // chatId -> {key, ts}  (anchor for history backfill)
-const lidToPhone = new Map();
-try {
-  for (const fn of fs.readdirSync(AUTH_DIR)) {
-    if (fn.startsWith('lid-mapping-') && fn.endsWith('_reverse.json')) {
-      const lid = fn.slice('lid-mapping-'.length, -('_reverse.json'.length));
-      try { const phone = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, fn), 'utf8')); if (phone) lidToPhone.set(lid, String(phone)); } catch {}
-    }
-  }
-} catch {}
-// Map a @lid chat id to the phone id the whitelist holds. Prefer the phone alias
-// the message itself carries (key.remoteJidAlt); otherwise read the mapping file
-// on a miss. The startup snapshot alone dropped every whitelisted DM whose
-// mapping arrived after boot (a fresh link writes thousands during history sync).
-function normId(id, alt) {
-  if (!id || !id.endsWith('@lid')) return id;
-  if (alt && alt.endsWith('@s.whatsapp.net')) return alt.replace(/:\d+@/, '@');
-  const lid = id.slice(0, -4).split(':')[0];
-  if (!lidToPhone.has(lid)) {
-    try {
-      const phone = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, `lid-mapping-${lid}_reverse.json`), 'utf8'));
-      if (phone) lidToPhone.set(lid, String(phone));
-    } catch {}
-  }
-  const p = lidToPhone.get(lid);
-  return p ? p + '@s.whatsapp.net' : id;
-}
+// One id per chat (watch.js): a chat WhatsApp names by its private @lid id and
+// by its phone id is the same chat everywhere below.
+const canon = makeCanon(AUTH_DIR);
 function loadWhitelist() { try { return JSON.parse(fs.readFileSync(wlPath, 'utf8')).chats || []; } catch { return []; } }
 function saveWhitelist(ids) {
   fs.writeFileSync(wlPath, JSON.stringify({
@@ -117,7 +97,7 @@ function noteMsg(m) {
 }
 // Last message seen per chat (text OR voice note), saved or not. `sweep.js --coverage` compares
 // it with what msgs.jsonl holds, so a chosen chat that is active but saving
-// nothing shows up in the daily sweep instead of hiding (the 2026-09-14 failure).
+// nothing shows up in that report instead of hiding.
 function noteText(id, ts) {
   if (!id || !ts || id === 'status@broadcast') return;
   const prev = chats.get(id) || {};
@@ -153,7 +133,7 @@ function voiceStatus(){ writeStatus({ voice: { queued: voiceQueued, transcribed:
 
 // A voice note is captured like any other message: downloaded, transcribed
 // locally, written as text. If any of that fails it is STILL written, as a
-// placeholder naming its length, so the sweep can say a note arrived even when
+// placeholder naming its length, so the reader can say a note arrived even when
 // it cannot say what was in it. A voice note never vanishes silently again.
 function captureVoice(m, rec, v, histFlag) {
   const mid = m.key?.id;
@@ -178,7 +158,7 @@ function captureVoice(m, rec, v, histFlag) {
       writeRecord({ ...base, text: `[${stamp}: could not transcribe]`, untranscribed: true });
       log(`${label} NOT transcribed (${fmtSecs(v.seconds)}): ${e.message}`);
       if (voiceFailed >= 5 && voiceOk === 0) {
-        alert('wa-voice', `WhatsApp voice notes are not transcribing (${voiceFailed} in a row). They are being logged as placeholders, so the sweep says a note arrived but not what was said.`);
+        alert('wa-voice', `WhatsApp voice notes are not transcribing (${voiceFailed} in a row). They are being logged as placeholders, so a read says a note arrived but not what was said.`);
       }
     }
     voiceStatus();
@@ -200,8 +180,7 @@ function continueBackfill(ms) {
   }
   for (const [id, o] of oldest) {
     const t = backfillTargets.get(id);
-    t.pages++;
-    if (o.ts <= t.cutoff || t.pages >= BACKFILL_MAX_PAGES) { backfillTargets.delete(id); log(`backfill done (${t.pages} pages, back to ${new Date(o.ts * 1000).toISOString()})`); continue; }
+    if (backfillStep(t, o.ts, BACKFILL_MAX_PAGES) === 'done') { backfillTargets.delete(id); log(`backfill done (${t.pages} pages, back to ${new Date(o.ts * 1000).toISOString()})`); continue; }
     SOCK.fetchMessageHistory(BACKFILL_PAGE, o.key, o.ts).catch(e => { backfillTargets.delete(id); log(`backfill paging stopped: ${e.message}`); });
   }
 }
@@ -214,14 +193,14 @@ function captureMessage(m, histFlag) {
   const id = m.key?.remoteJid; if (!id) return;
   // remoteJidAlt is the SENDER's phone alias (decode-wa-message.js:180). On a
   // message the owner sent, that is their own number, so only trust it on incoming ones.
-  const nid = normId(id, m.key?.fromMe ? undefined : m.key?.remoteJidAlt);
+  const nid = canon(id, m.key?.fromMe ? undefined : m.key?.remoteJidAlt);
   const body = textOf(m);
   const voice = body ? null : voiceOf(m);
   if (!body && !voice) return;
   const ts = Number(m.messageTimestamp) || 0;
   noteText(id, ts);                    // sighting covers voice too
   const wl = whitelistSet();
-  if (!(wl.has(id) || wl.has(nid))) return;
+  if (!(wl.has(id) || wl.has(nid) || chosenCanon().has(nid))) return;
   const rec = { chat: nid, at: new Date(ts*1000).toISOString(), from: m.key.fromMe ? 'me' : (m.pushName || m.key.participant || id), ts };
   if (histFlag) rec.hist = true;
   if (voice) return captureVoice(m, rec, voice, histFlag);
@@ -246,6 +225,7 @@ let stopped = false;             // set on loggedOut: needs relink, do not recon
 let firstOpenSeen = false;
 let downSince = 0;               // when the current outage began; 0 while connected
 let lastEventAt = Date.now();    // last message event of any kind (silent-while-open watchdog)
+let lastMessageAt = 0;           // last message event, never reset by a recycle (the alert reads this)
 const bootAt = Date.now();
 
 // Linked = pair-success happened (creds.me AND creds.account). Not
@@ -292,7 +272,9 @@ function leavePause() {
 }
 
 function gateTick() {
-  if (!GATE_ON || stopped || !linked()) return;
+  if (stopped || !linked()) return;
+  if (!gateEnabled()) { leavePause(); return; }   // switched to every day: capture now
+  gateCheckedAt = 0;                               // re-read the setting this tick
   if (isWorkdayToday()) leavePause(); else enterPause();
 }
 
@@ -308,33 +290,9 @@ function writeGapReport(from, to) {
     rows = fs.readFileSync(msgLogPath, 'utf8').split('\n').filter(Boolean)
       .map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   } catch {}
-  const inWindow = rows.filter(r => r.ts >= from && r.ts <= to);
-  const perChat = new Map();
-  for (const r of inWindow) perChat.set(r.chat, (perChat.get(r.chat) || 0) + 1);
-  const voice = inWindow.filter(r => r.kind === 'voice');
-  const possible_misses = [];
-  for (const id of whitelistSet()) {
-    const meta = chats.get(id) || {};
-    const active = Math.max(Number(meta.ts) || 0, Number(meta.textTs) || 0);
-    if (active >= from && active <= to && !perChat.get(id)) {
-      possible_misses.push({ chat: meta.name || id.split('@')[0], last_active: new Date(active*1000).toISOString() });
-    }
-  }
-  const report = {
-    kind: 'day-off-gap',
-    gap_from: new Date(from*1000).toISOString(),
-    gap_to: new Date(to*1000).toISOString(),
-    gap_hours: Math.round((to - from) / 360) / 10,
-    captured_in_gap: inWindow.length,
-    chats_captured: perChat.size,
-    voice_notes_in_gap: voice.length,
-    voice_transcribed: voice.filter(r => !r.untranscribed).length,
-    voice_untranscribed: voice.filter(r => r.untranscribed).length,
-    possible_misses,
-    written_at: new Date().toISOString(),
-  };
+  const report = gapReport({ rows, chosen: [...whitelistSet()], chats, from, to, canon });
   try { fs.appendFileSync(GAP_REPORTS_PATH, JSON.stringify(report) + '\n'); } catch {}
-  log(`gap report: ${report.captured_in_gap} messages across ${report.chats_captured} chats caught up; voice notes ${report.voice_transcribed}/${report.voice_notes_in_gap} transcribed; ${possible_misses.length} possible miss(es)`);
+  log(`gap report: ${report.captured_in_gap} messages across ${report.chats_captured} chats caught up; voice notes ${report.voice_transcribed}/${report.voice_notes_in_gap} transcribed; ${report.possible_misses.length} possible miss(es)`);
 }
 
 function scheduleReconnect(delay) {
@@ -366,6 +324,7 @@ function connect() {
 
   sock.ev.on('messaging-history.set', ({ chats: cs = [], contacts = [], messages: ms = [] }) => {
     lastEventAt = Date.now();
+    if (ms.length) lastMessageAt = Date.now();
     cs.forEach(note); contacts.forEach(note);
     for (const m of ms) captureMessage(m, true);
     continueBackfill(ms);
@@ -376,9 +335,10 @@ function connect() {
   sock.ev.on('contacts.update', (cs = []) => cs.forEach(note));
   sock.ev.on('messages.upsert', ({ messages }) => {
     lastEventAt = Date.now();
+    lastMessageAt = Date.now();
     for (const m of messages) {
       noteMsg(m);
-      if (m.key?.remoteJid && m.key?.id) lastKey.set(m.key.remoteJid, { key: m.key, ts: Number(m.messageTimestamp) || 0 });
+      if (m.key?.remoteJid && m.key?.id) lastKey.set(canon(m.key.remoteJid, m.key.fromMe ? undefined : m.key.remoteJidAlt), { key: m.key, ts: Number(m.messageTimestamp) || 0 });
       captureMessage(m, false);
     }
   });
@@ -461,10 +421,12 @@ setInterval(() => {
     lastEventAt = Date.now();
     try { SOCK.end(new Error('silent watchdog')); } catch (e) { log(`silent recycle failed: ${e.message}`); }
   }
-  const h = new Date().getHours();
-  const lastCap = (Number(readStatus().lastCapturedTs) || 0) * 1000;
-  if (h >= 9 && h < 21 && lastCap && Date.now() - lastCap > SILENT_ALERT_MS) {
-    alert('wa-silent', `WhatsApp collector is connected but has captured nothing for ${Math.round((Date.now() - lastCap) / 60000)}m. Messages may be arriving late or not at all.`, 3 * 3600 * 1000);
+  // Any message from any chat counts as life: quiet chosen chats are normal, a
+  // connection that delivers nothing at all is not. The quiet is counted from the
+  // start of the day's active hours, so a quiet night never raises this at 9.
+  const lastActivity = Math.max(lastMessageAt, (Number(readStatus().lastCapturedTs) || 0) * 1000);
+  if (silentAlertDue(Date.now(), lastActivity)) {
+    alert('wa-silent', `WhatsApp collector is connected but no message has arrived from any chat for ${Math.round((Date.now() - lastActivity) / 60000)}m. Messages may be arriving late or not at all.`, 3 * 3600 * 1000);
   }
 }, 60000);
 
@@ -495,18 +457,25 @@ if (mismatch) {
 } else {
   connect();
 }
-if (GATE_ON) { ensureIsraeliHolidays(); setInterval(gateTick, GATE_TICK_MS); }
+if (GATE_ON) ensureIsraeliHolidays();
 else log('working-day gate is off: capturing every day');
+setInterval(gateTick, GATE_TICK_MS);
 
 // ---- HTTP: picker UI + real status ----
+const TOKEN = makeToken(HOME);
 http.createServer(async (req, res) => {
+  const refused = localOnly(req, PORT);
+  if (refused) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end(`refused: ${refused}`); }
   const st = readStatus();
+  const changes = req.url === '/save' || (req.url && req.url.startsWith('/backfill'));
+  if (changes && req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end('POST only'); }
+  if (changes && !tokenOk(req, TOKEN)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('refused: no token'); }
   if (req.url && req.url.startsWith('/backfill')) {
     const days = Number(new URL(req.url,'http://x').searchParams.get('days') || 7);
     const wl = [...whitelistSet()];
     let requested = 0; const noAnchor = [];
     for (const id of wl) {
-      const a = lastKey.get(id);
+      const a = lastKey.get(canon(id));
       if (a && a.key && SOCK) {
         backfillTargets.set(a.key.remoteJid, { cutoff: Math.floor(Date.now() / 1000) - days * 86400, pages: 0 });
         try { await SOCK.fetchMessageHistory(BACKFILL_PAGE, a.key, a.ts); requested++; } catch (e) { log(`backfill request failed: ${e.message}`); }
@@ -517,8 +486,7 @@ http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ days, whitelisted: wl.length, history_requested: requested, no_anchor_yet: noAnchor.length }));
   }
   if (req.url === '/health') {
-    // Real check: only OK when actually linked AND connected. This is the bug
-    // the sweep tripped on: the old /health returned "ok" unconditionally.
+    // Only OK when actually linked AND connected, never unconditionally.
     // `paused` is healthy too: the working-day gate closed the connection on
     // purpose, and a day off must not read as a broken collector.
     const ok = st.linked && (st.state === 'open' || st.state === 'paused');
@@ -560,8 +528,6 @@ function page() {
  .mini{background:#f0f0f0;padding:4px 10px} .mini.rm{background:#fbe9e9;color:#a02020}
  #save{margin-top:16px;padding:11px 20px;background:#111;color:#fff;font-size:15px}
  .empty{color:#bbb;padding:16px;text-align:center}
- .addbox{display:flex;gap:8px;align-items:center;margin-bottom:14px}
- #num{flex:1} .numhint{color:#888;font-size:12px}
 </style>
 <h1>Chats scanned into Dazzer</h1>
 <p class="sub">Search covers all your chats. The time filter only applies when the search box is empty. Read-only, on your machine only.</p>
@@ -573,17 +539,13 @@ function page() {
   <option value="0">All chats</option>
  </select>
 </div>
-<div class="addbox">
- <input id="num" placeholder="Add by phone number, with country code">
- <button id="addnum" class="mini">Add number</button>
- <span id="numhint" class="numhint"></span>
-</div>
 <div class="cols">
  <div class="col"><h2>Available</h2><div id="avail" class="list"></div></div>
  <div class="col"><h2>Selected (<span id="n">0</span>)</h2><div id="sel" class="list"></div></div>
 </div>
 <button id="save">Save</button>
 <script>
+const TOKEN = ${JSON.stringify(TOKEN)};
 const CHATS = ${JSON.stringify(data)};
 const SEL = new Set(${JSON.stringify(selected)});
 const byId = Object.fromEntries(CHATS.map(c => [c.id, c]));
@@ -613,7 +575,7 @@ document.addEventListener('click', e=>{
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('win').addEventListener('change', render);
 document.getElementById('save').addEventListener('click', ()=>{
- fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([...SEL])})
+ fetch('/save',{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-Token':TOKEN},body:JSON.stringify([...SEL])})
   .then(()=>{ const b=document.getElementById('save'); b.textContent='Saved ✓'; setTimeout(()=>b.textContent='Save',1500); });
 });
 render();

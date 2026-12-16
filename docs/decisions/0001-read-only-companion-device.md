@@ -30,7 +30,8 @@ Link as a companion device with Baileys, on the person's own Mac, and never send
 - **Read-only.** No send function is imported anywhere. The collector connects without showing
   as online and sends no read receipts.
 - **On the person's Mac, never a server.** The linked session, the messages and the audio stay in
-  `~/.dazzer/whatsapp`. Only business items the person's AI writes reach Dazzer.
+  `~/.dazzer/whatsapp`. The person's AI reads the chosen chats' text, with numbers removed, so that
+  text passes through their AI provider; only business items the AI writes reach Dazzer.
 - **Only the chats the person picks.** Everything else is never captured.
 - **Baileys, the official release.** It comes from npm and moves only by hand, after linking a test
   number with the new version.

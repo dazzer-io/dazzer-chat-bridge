@@ -1,15 +1,12 @@
 // Links (or re-links) the read-only WhatsApp bridge to the person's own number.
 //
 // Default: link by SCANNING A QR shown live on this Mac (a local page that
-// refreshes itself, plus a terminal copy). Why QR and not a pairing code:
-//   - A QR scan linked first time on 2026-09-14 ("pairing configured successfully").
-//   - The code path failed four times on 2026-09-14 for two reasons in the old
-//     linker: it requested a NEW code on every QR refresh (every 20s after the
-//     first minute), so the code on screen was usually dead by the time it was
-//     typed; and requestPairingCode sets creds.me before pairing, so any drop
-//     reconnected as a LOGIN for a device that does not exist, which WhatsApp
-//     answers with 401 "logged out" (Baileys picks login vs registration by
-//     creds.me, lib/Socket/socket.js:320).
+// refreshes itself, plus a terminal copy). QR is the default because it is the
+// more reliable path. The pairing code has two traps this linker avoids: asking
+// for a new code on every QR refresh kills the code on screen before it can be
+// typed, and requestPairingCode sets creds.me before pairing, so a drop would
+// reconnect as a login for a device that does not exist, which WhatsApp answers
+// with 401 "logged out" (Baileys picks login vs registration by creds.me).
 //
 // Linked means pair-success happened: creds.me AND creds.account are set and
 // the socket reaches 'open'. `creds.registered` is NOT the signal: the library
@@ -28,6 +25,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import qrcodeTerminal from 'qrcode-terminal';
 import { HOME, AUTH_DIR, PORT, log, writeStatus, claimOwner } from './wa-common.js';
+import { localOnly } from './panel.js';
 
 const USE_CODE = process.argv.includes('--code');
 // Code mode only: the number this device links to, international format, digits only.
@@ -39,8 +37,7 @@ const DEADLINE_MS = Number(process.env.WA_LINK_DEADLINE_MS) || 6 * 60 * 1000;
 const MAX_PRELINK_RECONNECTS = 12;
 
 // Baileys' own log for this run only (minutes, rewritten each run). The
-// collector silences it, which left the failed links of 2026-09-14 without
-// the evidence needed to diagnose them.
+// collector silences it; a failed link needs it to be diagnosed.
 const debugPath = path.join(HOME, TEST ? 'link-test-debug.log' : 'link-debug.log');
 fs.writeFileSync(debugPath, '');
 const debugLog = pino({ level: 'info' }, pino.destination({ dest: debugPath, sync: true }));
@@ -112,6 +109,9 @@ function pageMessage() {
 }
 if (!USE_CODE) {
   const server = http.createServer((req, res) => {
+    // The QR links a device to whoever scans it: only this Mac's own page may read it.
+    const refused = localOnly(req, PORT);
+    if (refused) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end(`refused: ${refused}`); }
     if (req.url === '/qr') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       return res.end(JSON.stringify({ img: phase === 'waiting' ? qrImg : null, phase, message: pageMessage() }));
