@@ -64,9 +64,11 @@ Never skip ahead to a later step.
    > Once linked, it reads only the chats you pick. I (the AI) read the text of
    > those chats, with numbers removed, so it passes through the AI provider like
    > the rest of our conversation. Only business items, with people named and no
-   > numbers, are saved to your Dazzer. The people in those chats are not asked;
-   > pick chats where that is fine for you. You can stop and remove it all at any
-   > time.
+   > numbers, are saved to your Dazzer. The people in those chats are not asked
+   > before their messages are captured, transcribed and read by me. You are
+   > responsible for having the right to do that where you and they live,
+   > including recording and data-protection law, so pick only chats where that
+   > is fine. You can stop and remove it all at any time.
 
    Ask: "Do you want to link your number?" Go on only on a clear yes. On anything
    else, stop here. On yes, record it: `node "$BRIDGE/setup.js" accept-risk`.

@@ -65,6 +65,10 @@ endorsed by WhatsApp or Meta. "WhatsApp" is a trademark of its owner. It is for 
 own account only: it reads, and it never sends a message or marks one read. Unofficial clients may
 break WhatsApp's terms, and the account can be restricted or banned. You use it at your own risk.
 
+The people in the chats you pick are not asked before their messages are captured, transcribed
+and read by your AI. You are responsible for having the right to do that where you and they live,
+including recording and data-protection law. Pick only chats where that is fine.
+
 What it reads and what leaves your Mac: it reads only the chats you pick. Your AI reads their text,
 with phone numbers removed, so that text passes through your AI provider like the rest of your
 conversation. Only business items, with people named and no numbers, are saved to your Dazzer. The

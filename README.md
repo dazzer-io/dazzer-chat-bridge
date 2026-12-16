@@ -10,7 +10,7 @@
 
 </div>
 
-Deals, intros and decisions that happen on WhatsApp reach your team's Dazzer, and the personal lines around them stay out of it.
+Deals, intros and decisions that happen on WhatsApp reach your Dazzer, and the personal lines around them stay out of it.
 
 It works like WhatsApp Web, linked to your own number, except it only reads, and only the chats you pick. Your AI reads the chats you pick, with phone numbers removed, and saves the business items alone to your Dazzer.
 
@@ -19,11 +19,13 @@ It works like WhatsApp Web, linked to your own number, except it only reads, and
   <img src="docs/images/flow-light.svg" alt="Your phone links to your Mac like WhatsApp Web. On your Mac, only the chats you picked are read and voice notes become text. Your AI reads those chats with numbers removed, and only business items, with people named and no phone numbers, reach your Dazzer.">
 </picture>
 
-For people who run business on WhatsApp, use Claude Code on a Mac, and keep their team's memory in a [Dazzer](https://dazzer.io) Brain. Each person links their own number on their own Mac.
+For people who run business on WhatsApp, use Claude Code on a Mac, and keep their memory in a [Dazzer](https://dazzer.io) Brain. It is for personal use: each person links their own number on their own Mac.
 
 > **Read this before you link.** This connects through an unofficial WhatsApp library. WhatsApp's terms do not allow unofficial clients, so a linked number can be suspended. Link a number only if you accept that risk.
 >
 > **Not affiliated with WhatsApp or Meta.** Dazzer Chat Bridge is not affiliated with, authorised or endorsed by WhatsApp or Meta. "WhatsApp" is a trademark of its owner. It is for personal use on your own account only: it reads, and it never sends a message or marks one read. Unofficial clients may break WhatsApp's terms, and the account can be restricted or banned. You use it at your own risk.
+>
+> **The people in your chats are not asked.** The people in the chats you pick are not asked before their messages are captured, transcribed and read by your AI. You are responsible for having the right to do that where you and they live, including recording and data-protection law. Pick only chats where that is fine.
 
 ## What you get: an example
 
@@ -92,6 +94,14 @@ speech tools, links your number by QR code once you say yes, and asks which chat
 which days you work. Step by step, with connecting Dazzer, update and removal:
 [docs/install/claude-code.md](docs/install/claude-code.md).
 <!-- /generated: install -->
+
+## Contributing
+
+Issues are welcome; security problems go to the [security policy](SECURITY.md) instead. Pull
+requests follow the [organisation's contributing guide](https://github.com/dazzer-io/.github/blob/main/CONTRIBUTING.md).
+A pull request from a fork shows the leak check red with "no key": GitHub hands no secret to a
+fork, and that check needs one. That is expected. A maintainer reads the change and runs the
+checks again from a branch of this repository before it can merge.
 
 ## More
 
