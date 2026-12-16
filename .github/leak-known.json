@@ -1,0 +1,275 @@
+{
+  "role-addresses": [
+    "support@dazzer.io",
+    "security@dazzer.io"
+  ],
+  "findings": [
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": ".claude-plugin/marketplace.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": ".github/checklist-inventory.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": ".github/dependabot.yml",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": ".github/workflows/gates.yml",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": ".github/workflows/release.yml",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "AGENTS.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "README.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "c68a9102aafcc910555970fa0e3f141464514de4",
+      "path": "SECURITY.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "docs/install/claude-code.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "c68a9102aafcc910555970fa0e3f141464514de4",
+      "path": "plugins/[hidden]/.claude-plugin/plugin.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/collector.js",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/install.sh",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/link.js",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "6d28d2dbf62e887496cfa26ddd605d2a7953df37",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "6d28d2dbf62e887496cfa26ddd605d2a7953df37",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "emails"
+    },
+    {
+      "commit": "6d28d2dbf62e887496cfa26ddd605d2a7953df37",
+      "path": "plugins/[hidden]/bridge/package.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/setup.js",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/wa-common.js",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/hooks/no-numbers.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "plugins/[hidden]/skills/whatsapp/SKILL.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "868869c19c5e660caa5963f5f73fcc34fe60203c",
+      "path": "scripts/baseline.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "scripts/check-personal-data.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "source/manifest.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "tests/safety.test.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "tools.manifest.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "8b073da0c33826a60f42e4e9eed3f06c3a7fcfbf",
+      "path": "scripts/baseline.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "a2d80ecef9d3863928d64da8d84281e088959b8a",
+      "path": ".github/workflows/gates.yml",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "AGENTS.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "c68a9102aafcc910555970fa0e3f141464514de4",
+      "path": "README.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "c68a9102aafcc910555970fa0e3f141464514de4",
+      "path": "docs/install.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/hooks/hooks.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/skills/whatsapp/SKILL.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "scripts/baseline.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "tests/safety.mjs",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": ".github/workflows/gates.yml",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "7c3f64a81c9a17e141cbfa4eb84b86db3d270b1c",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "7c3f64a81c9a17e141cbfa4eb84b86db3d270b1c",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "emails"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/package.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/package-lock.json",
+      "kind": "emails"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "README.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "SECURITY.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "docs/install.md",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/.claude-plugin/plugin.json",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    },
+    {
+      "commit": "65e9d6e1523beb3f33c5983b118a3922601f9b84",
+      "path": "plugins/[hidden]/bridge/link.sh",
+      "kind": "repositories",
+      "hash": "6d51fe28f712c9a19eda0c6f13a90367106f9375ba399ca0cd53f708c0afa51d"
+    }
+  ]
+}
