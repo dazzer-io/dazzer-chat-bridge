@@ -26,6 +26,7 @@ import QRCode from 'qrcode';
 import qrcodeTerminal from 'qrcode-terminal';
 import { HOME, AUTH_DIR, PORT, log, writeStatus, claimOwner } from './wa-common.js';
 import { localOnly } from './panel.js';
+import { numberHidingSink } from './redact.js';
 
 const USE_CODE = process.argv.includes('--code');
 // Code mode only: the number this device links to, international format, digits only.
@@ -40,7 +41,7 @@ const MAX_PRELINK_RECONNECTS = 12;
 // collector silences it; a failed link needs it to be diagnosed.
 const debugPath = path.join(HOME, TEST ? 'link-test-debug.log' : 'link-debug.log');
 fs.writeFileSync(debugPath, '');
-const debugLog = pino({ level: 'info' }, pino.destination({ dest: debugPath, sync: true }));
+const debugLog = pino({ level: 'info', timestamp: pino.stdTimeFunctions.isoTime }, numberHidingSink((line) => fs.appendFileSync(debugPath, line)));
 
 const { state, saveCreds } = await useMultiFileAuthState(AUTH);
 const { version } = await fetchLatestBaileysVersion();
@@ -64,7 +65,7 @@ async function finishOk() {
   phase = 'linked';
   try { await saveCreds(); } catch {}
   const me = state.creds.me.id;
-  note(`LINKED me:${me}`);
+  note('LINKED (linked number hidden)');
   if (!TEST) {
     const moved = claimOwner(me);
     if (moved) console.log(`\nThis Mac had another number's chats. They were moved aside to ${moved} and will not be read.\n`);

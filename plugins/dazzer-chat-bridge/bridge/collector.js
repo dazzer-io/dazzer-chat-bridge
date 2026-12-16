@@ -353,7 +353,7 @@ function connect() {
       backoffN = 0;
       reconnectTimes = [];
       writeStatus({ state: 'open', linked: linked(), registered: undefined, me: state.creds?.me?.id || null, lastOpenAt: new Date().toISOString(), note: '' });
-      log(`connection open (me:${state.creds?.me?.id})`);
+      log('connection open');
     }
     if (u.connection === 'close') {
       const code = u.lastDisconnect?.error?.output?.statusCode;

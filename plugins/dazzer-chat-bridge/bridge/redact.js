@@ -90,3 +90,10 @@ export function isNumberish(label) {
   const s = String(label ?? '').trim();
   return !s || /^[+\d\s\-().:@a-z.]*$/i.test(s) && /\d{6,}/.test(s.replace(/\D/g, ''));
 }
+
+// A log sink that hides numbers in every line before it is written. The WhatsApp library logs the
+// linked id (it holds the phone number) when pairing completes, and that log is read when a link
+// fails.
+export function numberHidingSink(write) {
+  return { write: (line) => write(redactNumbers(String(line))) };
+}
