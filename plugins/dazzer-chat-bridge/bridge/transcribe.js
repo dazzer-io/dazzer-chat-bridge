@@ -69,7 +69,7 @@ async function transcribeNow(buf, tag) {
   try {
     fs.writeFileSync(src, buf, { mode: 0o600 });
     // WhatsApp voice notes are opus in ogg; whisper wants 16 kHz mono PCM.
-    await run(FFMPEG, ['-nostdin', '-y', '-loglevel', 'error', '-i', src, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav]);
+    await run(FFMPEG, ['-nostdin', '-y', '-loglevel', 'error', '-protocol_whitelist', 'file', '-i', src, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav]);
     await run(WHISPER, [
       '-m', MODEL, '-f', wav,
       '-l', 'auto',          // chats often mix languages

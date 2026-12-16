@@ -21,7 +21,10 @@ const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
 // A run that may be a number: an optional +, an optional opening bracket, then
 // digits with spaces, dashes, dots and brackets between them. It never starts
 // inside a word or a longer figure, and never ends where a digit follows.
-const SEP = '\\s().\\-\u2013\u2014/';
+// Dashes of every kind, underscores, and the invisible direction and joining marks that
+// right-to-left text and pasted contact cards put inside a number.
+const SEP = '\\s().\\-_/\u2010-\u2015\u2212\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069';
+const GROUPS = new RegExp(`[${SEP}]+`);
 const RUN = new RegExp(`(?<!\\d)(?<!\\d[.,])(?:\\+\\s?)?\\(?\\d[\\d${SEP}]*\\d(?!\\d)`, 'g');
 
 const DATE = [
@@ -44,7 +47,7 @@ function isPhone(run) {
   const bare = s.replace(/^\(|\)$/g, '');
   if (DATE.some(rx => rx.test(bare)) || YEARS.test(bare) || THOUSANDS.some(rx => rx.test(bare))) return false;
   // Two or more lone digits among the groups reads as a list of figures (0 0 820 200), not a number.
-  if (s.split(/[\s().\-\u2013\u2014/]+/).filter(g => g.length === 1).length >= 2) return false;
+  if (s.split(GROUPS).filter(g => g.length === 1).length >= 2) return false;
   return true;
 }
 

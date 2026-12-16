@@ -45,3 +45,10 @@ test('a save the blocker cannot read is refused', () => {
     assert.ok(run(input).includes('"deny"'), `unreadable input ${JSON.stringify(input)} went through`);
   }
 });
+
+test('a number used as a key in a save is blocked, and report_gap is checked like the other saves', () => {
+  const keyed = { text: 'See the map', relates_to: { [['415-', '555-', '0100'].join('')]: 'Dana' } };
+  assert.ok(denied('mcp__dazzer__remember', keyed), 'a number in a key went through');
+  assert.ok(reaches('mcp__dazzer__report_gap'), 'the hook never runs for report_gap');
+  assert.ok(denied('mcp__dazzer__report_gap', phone), 'report_gap carried a number through');
+});

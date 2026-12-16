@@ -22,6 +22,16 @@ const WATERMARK_PATH = path.join(HOME, 'watermark.json');
 const arg = process.argv[2];
 
 let cache = {}; try { cache = JSON.parse(fs.readFileSync(CHATS_CACHE_PATH, 'utf8')); } catch {}
+const canon = makeCanon(AUTH_DIR);
+// Names by the chat's one id: WhatsApp often names a chat under its private id, while its
+// messages are stored under the phone id.
+const names = {};
+for (const [id, v] of Object.entries(cache)) {
+  const name = v && v.name;
+  if (!name) continue;
+  if (cache[canon(id)]?.name && canon(id) !== id) continue;
+  names[canon(id)] = name;
+}
 let rows = [];
 // One damaged line is skipped and counted, never allowed to empty the whole read.
 let damaged = 0;
@@ -35,8 +45,9 @@ try {
 const at = (r) => (r.cap ? r.cap / 1000 : (r.ts || 0));
 
 const unnamed = new Map();
-function chatLabel(id) {
-  const name = cache[id] && cache[id].name;
+function chatLabel(raw) {
+  const id = canon(raw);
+  const name = (cache[raw] && cache[raw].name) || names[id];
   if (name && !isNumberish(name)) return redactNumbers(name);
   if (!unnamed.has(id)) unnamed.set(id, `unnamed chat ${unnamed.size + 1}`);
   return unnamed.get(id);
@@ -68,7 +79,6 @@ if (arg === '--gaps') {
 // i.e. a chat that is active but being dropped.
 if (arg === '--coverage') {
   let wl = []; try { wl = JSON.parse(fs.readFileSync(WHITELIST_PATH, 'utf8')).chats || []; } catch {}
-  const canon = makeCanon(AUTH_DIR);
   const iso = (s) => new Date(s * 1000).toISOString();
   const seenText = {};
   for (const [id, v] of Object.entries(cache)) {
@@ -109,17 +119,20 @@ if (arg === '--since-last') {
   since = arg ? (String(arg).includes('T') ? new Date(arg).getTime() / 1000 : Number(arg)) : 0;
 }
 
-// A relink replays WhatsApp's history sync, which re-delivers messages already
-// captured. Drop exact repeats so nothing counts twice.
-const seen = new Set();
+// A relink replays WhatsApp's history sync, and a backfill page can overlap what is
+// already captured: both write a message again, with a new write time. A message is
+// one chat, one send time, one text (a voice note: its id), so a repeat of one already
+// read before `since`, or already in this read, is dropped.
+const keyOf = (r) => (r.kind === 'voice' && r.mid ? `${canon(r.chat)}|v|${r.mid}` : `${canon(r.chat)}|${r.ts}|${r.text}`);
+const seen = new Set(rows.filter(r => at(r) <= since).map(keyOf));
 const fresh = rows.filter(r => {
   if (at(r) <= since) return false;
-  const k = r.mid ? `${r.chat}|${r.mid}` : `${r.chat}|${r.ts}|${r.text}`;
+  const k = keyOf(r);
   if (seen.has(k)) return false;
   seen.add(k); return true;
 });
 const byChat = {};
-for (const r of fresh) (byChat[r.chat] ||= []).push(r);
+for (const r of fresh) (byChat[canon(r.chat)] ||= []).push(r);
 const family = new Set((readConfig().family || []).map(n => String(n).trim().toLowerCase()));
 const out = {
   since: new Date(since * 1000).toISOString(),
@@ -135,8 +148,11 @@ for (const [chat, msgs] of Object.entries(byChat)) {
   // Voice notes are written when their transcription finishes, so they land out
   // of order in the log. Sort so each chat reads as the conversation happened.
   msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  const label = chatLabel(chat);
-  if (family.has(label.toLowerCase()) && !out.hold_for_yes.includes(label)) out.hold_for_yes.push(label);
+  const name = chatLabel(chat);
+  // Two chats can share a name ("Dana", or two numbers hidden alike): each keeps its own heading.
+  let label = name;
+  for (let n = 2; label in out.chats; n++) label = `${name} (${n})`;
+  if (family.has(name.toLowerCase()) && !out.hold_for_yes.includes(label)) out.hold_for_yes.push(label);
   out.chats[label] = msgs.map(m => {
     const r = { at: m.at, from: senderLabel(m.from, chat), text: redactNumbers(m.text) };
     // A name or figure heard from speech is less reliable than one that was typed.

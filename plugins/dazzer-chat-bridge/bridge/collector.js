@@ -206,7 +206,10 @@ function captureMessage(m, histFlag) {
   const rec = { chat: nid, at: new Date(ts*1000).toISOString(), from: m.key.fromMe ? 'me' : (m.pushName || m.key.participant || id), ts };
   if (histFlag) rec.hist = true;
   if (voice) return captureVoice(m, rec, voice, histFlag);
-  writeRecord({ ...rec, text: body });
+  // A relink or backfill delivers a message again: write it once.
+  const mid = m.key?.id;
+  if (mid && seenMids.has(mid)) return;
+  writeRecord({ ...rec, mid, text: body });
 }
 
 const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
@@ -558,7 +561,7 @@ function page() {
 const TOKEN = ${JSON.stringify(TOKEN)};
 const CHATS = ${JSON.stringify(data).replace(/</g, '\\u003c')};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const SEL = new Set(${JSON.stringify(selected)});
+const SEL = new Set(${JSON.stringify(selected).replace(/</g, '\\u003c')});
 const byId = Object.fromEntries(CHATS.map(c => [c.id, c]));
 const now = Math.floor(Date.now()/1000);
 function ago(ts){ if(!ts) return ''; const d=Math.floor((now-ts)/86400); if(d<=0)return 'today'; if(d===1)return '1d'; if(d<30)return d+'d'; if(d<365)return Math.floor(d/30)+'mo'; return Math.floor(d/365)+'y'; }

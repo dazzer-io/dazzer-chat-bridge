@@ -89,3 +89,11 @@ test('a number at the start of a new line in a save is blocked', () => {
 test('a date with slashes is left alone', () => {
   assert.equal(redactNumbers('Signed on 12/05/2026.'), 'Signed on 12/05/2026.');
 });
+
+test('a number split by a non-breaking hyphen, a figure dash, an underscore or a direction mark is still hidden', () => {
+  for (const sep of ['‑', '‒', '_', '‎', '‏', '−']) {
+    const n = j('054', sep, '555', sep, '0100');
+    assert.ok(hasNumber(`Call ${n} today`), `a number split by U+${sep.codePointAt(0).toString(16)} was missed`);
+    assert.doesNotMatch(redactNumbers(`Call ${n} today`), /0100/);
+  }
+});

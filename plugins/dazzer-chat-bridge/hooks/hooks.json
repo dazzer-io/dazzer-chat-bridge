@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__[^ ]*[Dd][Aa][Zz][Zz][Ee][Rr][^ ]*__(remember|remember_many|track|hand_over|checkpoint)|mcp__[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}__(remember|remember_many|track|hand_over|checkpoint)",
+        "matcher": "mcp__[^ ]*[Dd][Aa][Zz][Zz][Ee][Rr][^ ]*__(remember|remember_many|track|hand_over|checkpoint|report_gap)|mcp__[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}__(remember|remember_many|track|hand_over|checkpoint|report_gap)",
         "hooks": [
           {
             "type": "command",
