@@ -1,0 +1,18 @@
+{
+  "tools": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "vendor": "Anthropic",
+      "installReminders": {
+        "steps": [
+          {
+            "kind": "run",
+            "where": "terminal",
+            "command": "claude plugin marketplace add dazzer-io/dazzer-chat-bridge && claude plugin install dazzer-chat-bridge@dazzer-chat-bridge"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,60 +1,15 @@
-# Install, update and uninstall
+# Install, update and remove
 
-The plugin runs in Claude Code on a Mac. It needs Node.js and Homebrew; the first run
+The plugin runs in Claude Code on a Mac. It needs Node.js 20 or newer and Homebrew; the first run
 installs ffmpeg and whisper.cpp with Homebrew and downloads a speech model of about 1.6 GB once.
 
-You also need a Dazzer Brain connected to Claude Code, which is where the business items are saved.
-See [dazzer.io](https://dazzer.io).
+You also need a Dazzer account, connected to Claude Code, which is where the business items are
+saved. The guide below connects it first, in one step.
 
-## Claude Code
+| Tool | Guide |
+| --- | --- |
+| Claude Code, in a terminal on a Mac | [docs/install/claude-code.md](install/claude-code.md) |
 
-### Install
-
-```
-/plugin marketplace add dazzer-io/dazzer-whatsapp
-/plugin install dazzer-whatsapp@dazzer-whatsapp
-```
-
-Then say `/whatsapp`. It:
-
-1. installs the speech tools and the bridge's libraries (`bridge/install.sh`),
-2. warns you that a linked number can be suspended, and links only on your yes,
-3. links your number: a page opens with a QR code; on your phone open WhatsApp, Settings, Linked
-   Devices, Link a Device, and scan it,
-4. starts the background collector, which keeps running after you close Claude Code,
-5. asks which chats to read (the picker at `http://localhost:4599`, open only on your Mac) and which
-   days you work.
-
-### Sign-in
-
-Installing signs nobody in. Linking your WhatsApp number is step 3 above, and your Dazzer sign-in
-is the one your Claude Code already uses.
-
-### Update
-
-Updates do not arrive on their own unless you turn on auto-update for this marketplace: in Claude
-Code run `/plugin`, open **Marketplaces**, choose `dazzer-whatsapp`, and turn on auto-update. To
-update by hand:
-
-```
-/plugin marketplace update dazzer-whatsapp
-```
-
-After an update, say `/whatsapp` once: it re-runs the installer, which points the running collector
-at the new code.
-
-### Uninstall
-
-```
-/plugin uninstall dazzer-whatsapp@dazzer-whatsapp
-```
-
-Then stop the collector and remove your data, if you want it gone:
-
-```
-launchctl bootout gui/$(id -u)/io.dazzer.whatsapp
-rm ~/Library/LaunchAgents/io.dazzer.whatsapp.plist
-rm -rf ~/.dazzer/whatsapp
-```
-
-Also remove the linked device on your phone: WhatsApp, Settings, Linked Devices.
+The guide covers install, linking your number, updates and removal, in one command each where one
+exists. An AI agent installing this for someone follows the same guide, step by step, and stops for
+the person's yes before linking.

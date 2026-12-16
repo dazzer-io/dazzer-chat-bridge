@@ -1,0 +1,21 @@
+{
+  "since": "2026-03-03T09:00:00.000Z",
+  "newest": "2026-03-03T10:01:00.000Z",
+  "total_messages": 2,
+  "damaged_lines_skipped": 0,
+  "chats": {
+    "Acme pilot": [
+      {
+        "at": "2026-03-03T10:00:00.000Z",
+        "from": "Dana Example",
+        "text": "We are good to start the pilot on the 3rd, contract to follow."
+      },
+      {
+        "at": "2026-03-03T10:01:00.000Z",
+        "from": "Dana Example",
+        "text": "Also, happy birthday to your mother, hope the dinner goes well."
+      }
+    ]
+  },
+  "hold_for_yes": []
+}

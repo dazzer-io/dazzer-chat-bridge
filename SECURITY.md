@@ -1,13 +1,13 @@
 # Security policy
 
 Thank you for helping keep Dazzer and its users safe. This policy covers this repository, the
-Dazzer WhatsApp plugin.
+Dazzer Chat Bridge plugin.
 
 ## Reporting a vulnerability
 
 Please report security problems privately, never in a public issue, pull request or discussion.
 
-1. Open [this repository](https://github.com/dazzer-io/dazzer-whatsapp).
+1. Open [this repository](https://github.com/dazzer-io/dazzer-chat-bridge).
 2. Go to its **Security** tab and choose **Report a vulnerability**.
 3. Fill in the form and submit it. Only you and the repository's maintainers can see the report.
 
