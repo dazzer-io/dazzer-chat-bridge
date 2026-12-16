@@ -25,10 +25,10 @@ function sweepOfInventedChat() {
   const chat = ['deal-room', 'g.us'].join('@');
   fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [chat]: { name: 'Acme pilot', group: true } }));
   fs.writeFileSync(path.join(home, 'msgs.jsonl'), [
-    { chat, ts: 1772532000, at: '2026-03-03T10:00:00.000Z', from: 'Dana Example', text: BUSINESS },
-    { chat, ts: 1772532060, at: '2026-03-03T10:01:00.000Z', from: 'Dana Example', text: PERSONAL },
+    { chat, ts: Date.parse('2026-03-03T10:00:00Z') / 1000, at: '2026-03-03T10:00:00.000Z', from: 'Dana Example', text: BUSINESS },
+    { chat, ts: Date.parse('2026-03-03T10:01:00Z') / 1000, at: '2026-03-03T10:01:00.000Z', from: 'Dana Example', text: PERSONAL },
   ].map((r) => JSON.stringify(r)).join('\n') + '\n');
-  const out = execFileSync('node', [SWEEP, '1772531000'], { env: { ...process.env, WA_HOME: home } }).toString();
+  const out = execFileSync('node', [SWEEP, '2026-03-03T09:00:00Z'], { env: { ...process.env, WA_HOME: home } }).toString();
   fs.rmSync(home, { recursive: true, force: true });
   return JSON.parse(out);
 }

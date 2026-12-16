@@ -51,6 +51,9 @@ for a script of your own.
   them. Messages are kept only from chosen chats.
 - The message log grows as messages arrive; it is read whole at each sweep. Remove it with the data
   folder.
+- What is captured stays until you remove it, even where WhatsApp would not keep it: a view-once
+  voice note or photo caption, a message in a disappearing-messages chat, and a message later
+  deleted for everyone. Pick chats with that in mind.
 
 ## What leaves your Mac
 

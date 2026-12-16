@@ -29,6 +29,11 @@ process.stdin.on('end', () => {
     deny('Blocked by the Dazzer Chat Bridge plugin: it could not read this save to check it for phone numbers, so it did not let it through. Try the save again.');
   }
   if (!DAZZER_SAVE.test(input.tool_name)) process.exit(0);
-  if (!hasNumber(JSON.stringify(input.tool_input ?? {}))) process.exit(0);
+  // Each text value on its own: serialised JSON turns a line break into the letters \n, which would
+  // glue a number at the start of a line to a letter.
+  const texts = [];
+  const walk = (v) => { if (typeof v === 'string') texts.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); else if (typeof v === 'number') texts.push(String(v)); };
+  walk(input.tool_input ?? {});
+  if (!texts.some(hasNumber)) process.exit(0);
   deny('Blocked by the Dazzer Chat Bridge plugin: this save contains a phone number or a WhatsApp chat id. Dazzer is shared with the team, so numbers never go there. Refer to the person by name and save again. If the figure is not a phone number (an order or account number), write it in words or leave it out.');
 });

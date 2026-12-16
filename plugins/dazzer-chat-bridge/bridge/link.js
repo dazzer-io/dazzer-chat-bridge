@@ -70,7 +70,7 @@ async function finishOk() {
     if (moved) console.log(`\nThis Mac had another number's chats. They were moved aside to ${moved} and will not be read.\n`);
   }
   status({ state: 'stopped', linked: true, registered: undefined, me, note: 'linked; start the collector' });
-  console.log(`\n✅ Linked as ${me}\n`);
+  console.log('\n✅ Linked\n');
   setTimeout(() => process.exit(0), 2000);   // let the page show "Linked"
 }
 function finishFail(reason) {

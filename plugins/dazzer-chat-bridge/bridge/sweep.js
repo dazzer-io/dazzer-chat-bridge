@@ -9,7 +9,7 @@
 //
 //   node sweep.js --since-last        since the last --mark (or the last 3 days)
 //   node sweep.js <iso | epoch secs>  since a given time
-//   node sweep.js --mark <epoch secs> record that everything up to it was handled
+//   node sweep.js --mark <newest>     record that everything up to it was handled (the read's `newest`)
 //   node sweep.js --coverage          chosen chats that are active but saving nothing
 //   node sweep.js --gaps              day-off catch-up reports
 import fs from 'fs';
@@ -23,7 +23,16 @@ const arg = process.argv[2];
 
 let cache = {}; try { cache = JSON.parse(fs.readFileSync(CHATS_CACHE_PATH, 'utf8')); } catch {}
 let rows = [];
-try { rows = fs.readFileSync(MSGS_PATH, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
+// One damaged line is skipped and counted, never allowed to empty the whole read.
+let damaged = 0;
+try {
+  for (const l of fs.readFileSync(MSGS_PATH, 'utf8').split('\n')) {
+    if (!l.trim()) continue;
+    try { rows.push(JSON.parse(l)); } catch { damaged++; }
+  }
+} catch {}
+// The cursor: when a record was written (`cap`, ms), or its message time for records written before `cap` existed.
+const at = (r) => (r.cap ? r.cap / 1000 : (r.ts || 0));
 
 const unnamed = new Map();
 function chatLabel(id) {
@@ -39,8 +48,9 @@ function senderLabel(from, chatId) {
 }
 
 if (arg === '--mark') {
-  const ts = Number(process.argv[3]);
-  if (!ts) { console.error('--mark needs the epoch seconds of the newest message handled (newest_ts from the last read)'); process.exit(2); }
+  const v = String(process.argv[3] || '');
+  const ts = v.includes('T') ? new Date(v).getTime() / 1000 : Number(v);
+  if (!ts) { console.error('--mark needs `newest` from the last read'); process.exit(2); }
   fs.writeFileSync(WATERMARK_PATH, JSON.stringify({ lastTs: ts, markedAt: new Date().toISOString() }, null, 2));
   console.log(JSON.stringify({ marked: new Date(ts * 1000).toISOString() }));
   process.exit(0);
@@ -96,14 +106,14 @@ if (arg === '--since-last') {
   let w = null; try { w = JSON.parse(fs.readFileSync(WATERMARK_PATH, 'utf8')); } catch {}
   since = (w && Number(w.lastTs)) || Math.floor(Date.now() / 1000) - 3 * 86400;
 } else {
-  since = arg ? (String(arg).includes('T') ? Math.floor(new Date(arg).getTime() / 1000) : Number(arg)) : 0;
+  since = arg ? (String(arg).includes('T') ? new Date(arg).getTime() / 1000 : Number(arg)) : 0;
 }
 
 // A relink replays WhatsApp's history sync, which re-delivers messages already
 // captured. Drop exact repeats so nothing counts twice.
 const seen = new Set();
 const fresh = rows.filter(r => {
-  if ((r.ts || 0) <= since) return false;
+  if (at(r) <= since) return false;
   const k = r.mid ? `${r.chat}|${r.mid}` : `${r.chat}|${r.ts}|${r.text}`;
   if (seen.has(k)) return false;
   seen.add(k); return true;
@@ -113,8 +123,10 @@ for (const r of fresh) (byChat[r.chat] ||= []).push(r);
 const family = new Set((readConfig().family || []).map(n => String(n).trim().toLowerCase()));
 const out = {
   since: new Date(since * 1000).toISOString(),
-  newest_ts: fresh.reduce((m, r) => Math.max(m, r.ts || 0), 0) || null,
+  // When the newest record read was written (a time, so no long digit run reaches the AI): pass it to --mark.
+  newest: (() => { const n = fresh.reduce((m, r) => Math.max(m, at(r)), 0); return n ? new Date(n * 1000).toISOString() : null; })(),
   total_messages: fresh.length,
+  damaged_lines_skipped: damaged,
   chats: {},
   // Chats the person marked as family: hold every item from them for their yes.
   hold_for_yes: [],

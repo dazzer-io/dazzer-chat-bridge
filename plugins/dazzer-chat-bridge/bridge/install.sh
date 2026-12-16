@@ -33,11 +33,15 @@ echo "==> Installing the bridge's libraries..."
 npm ci --prefix "$BRIDGE" --no-audit --no-fund --loglevel=error || ok=0
 
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
-if [ -s "$MODEL" ] && [ "$(sha "$MODEL")" != "$MODEL_SHA256" ]; then
+# A model the person chose with WA_WHISPER_MODEL is theirs: used as it is, never checked or replaced.
+CUSTOM_MODEL=0; [ -n "${WA_WHISPER_MODEL:-}" ] && CUSTOM_MODEL=1
+if [ "$CUSTOM_MODEL" = 1 ]; then
+  [ -s "$MODEL" ] || { echo "    WA_WHISPER_MODEL points at $MODEL, which is missing."; ok=0; }
+elif [ -s "$MODEL" ] && [ "$(sha "$MODEL")" != "$MODEL_SHA256" ]; then
   echo "==> The speech model on this Mac does not match the expected checksum. Downloading it again..."
   mv "$MODEL" "$MODEL.mismatch"
 fi
-if [ ! -s "$MODEL" ]; then
+if [ "$CUSTOM_MODEL" = 0 ] && [ ! -s "$MODEL" ]; then
   echo "==> Downloading the speech model (about 1.6 GB, once)..."
   mkdir -p "$(dirname "$MODEL")"
   if curl -fL --progress-bar -o "$MODEL.part" "$MODEL_URL" && [ "$(sha "$MODEL.part")" = "$MODEL_SHA256" ]; then

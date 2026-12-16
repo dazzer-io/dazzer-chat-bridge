@@ -13,10 +13,9 @@
 import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, fetchLatestWaWebVersion, DisconnectReason, downloadMediaMessage } from '@whiskeysockets/baileys';
 import http from 'http';
 import fs from 'fs';
-import path from 'path';
 import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch } from './wa-common.js';
 import { workdayVerdict, gateEnabled, dayKey, ensureIsraeliHolidays } from './workdays.js';
-import { queueTranscription, transcriberReady, transcriberState, fmtSecs } from './transcribe.js';
+import { queueTranscription, transcriberReady, fmtSecs } from './transcribe.js';
 import { localOnly, makeToken, tokenOk } from './panel.js';
 import { makeCanon, silentAlertDue, gapReport, backfillStep } from './watch.js';
 
@@ -117,7 +116,10 @@ try {
   }
 } catch {}
 
+// `cap` is when the record was written. The read cursor follows it, not the message's own time,
+// because a voice note is written when its transcription ends and a backfill writes old messages.
 function writeRecord(rec) {
+  rec.cap = Date.now();
   fs.appendFileSync(msgLogPath, JSON.stringify(rec) + '\n');
   if (rec.mid) seenMids.add(rec.mid);
   if (rec.ts > lastCapturedTs) {
@@ -494,13 +496,21 @@ http.createServer(async (req, res) => {
     return res.end(ok ? (st.state === 'paused' ? 'ok:paused-day-off' : 'ok') : `not-ok:${st.state || 'unknown'}`);
   }
   if (req.url === '/status') {
+    // The person's own number stays in status.json on this Mac; what is served says only whether
+    // one is linked, since an AI reads this answer.
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify(st, null, 2));
+    return res.end(JSON.stringify({ ...st, me: st.me ? 'linked number (hidden)' : null }, null, 2));
   }
   if (req.url === '/count') { res.writeHead(200); return res.end(String(chats.size)); }
   if (req.method === 'POST' && req.url === '/save') {
-    let body = ''; req.on('data', d => body += d);
-    req.on('end', () => { try { saveWhitelist(JSON.parse(body)); res.writeHead(200); res.end('ok'); } catch { res.writeHead(400); res.end('bad'); } });
+    let body = ''; req.on('data', d => { body += d; if (body.length > 1e6) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const ids = JSON.parse(body);
+        if (!Array.isArray(ids) || !ids.every(x => typeof x === 'string')) throw new Error('not a list of chat ids');
+        saveWhitelist(ids); res.writeHead(200); res.end('ok');
+      } catch { res.writeHead(400); res.end('bad'); }
+    });
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -509,7 +519,7 @@ http.createServer(async (req, res) => {
 
 function page() {
   const selected = loadWhitelist();
-  const data = [...chats.entries()].map(([id, v]) => ({ id, name: String(v.name).replace(/[<>&"]/g, ''), ts: v.ts || 0, group: !!v.group }));
+  const data = [...chats.entries()].map(([id, v]) => ({ id, name: String(v.name), ts: v.ts || 0, group: !!v.group }));
   return `<!doctype html><meta charset="utf-8"><title>WhatsApp chats</title>
 <style>
  body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 20px;color:#111}
@@ -546,7 +556,8 @@ function page() {
 <button id="save">Save</button>
 <script>
 const TOKEN = ${JSON.stringify(TOKEN)};
-const CHATS = ${JSON.stringify(data)};
+const CHATS = ${JSON.stringify(data).replace(/</g, '\\u003c')};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const SEL = new Set(${JSON.stringify(selected)});
 const byId = Object.fromEntries(CHATS.map(c => [c.id, c]));
 const now = Math.floor(Date.now()/1000);
@@ -560,11 +571,11 @@ function render(){
           : (win ? pool.filter(c=> c.ts>=cut) : pool);
  const avail=pool.sort((a,b)=>b.ts-a.ts).slice(0,400);
  document.getElementById('avail').innerHTML = avail.length? avail.map(c=>
-   '<div class="row"><span class="nm">'+c.name+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<span class="when">'+ago(c.ts)+'</span><button class="mini" data-add="'+c.id+'">Add</button></div>'
+   '<div class="row"><span class="nm">'+esc(c.name)+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<span class="when">'+ago(c.ts)+'</span><button class="mini" data-add="'+esc(c.id)+'">Add</button></div>'
  ).join('') : '<div class="empty">No matches</div>';
  const sel=[...SEL].map(id=>byId[id]).filter(Boolean).sort((a,b)=>b.ts-a.ts);
  document.getElementById('sel').innerHTML = sel.length? sel.map(c=>
-   '<div class="row"><span class="nm">'+c.name+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<button class="mini rm" data-rm="'+c.id+'">Remove</button></div>'
+   '<div class="row"><span class="nm">'+esc(c.name)+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<button class="mini rm" data-rm="'+esc(c.id)+'">Remove</button></div>'
  ).join('') : '<div class="empty">Nothing selected yet</div>';
  document.getElementById('n').textContent = SEL.size;
 }

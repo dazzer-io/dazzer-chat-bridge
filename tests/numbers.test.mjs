@@ -12,6 +12,7 @@ import { redactNumbers, hasNumber } from '../plugins/dazzer-chat-bridge/bridge/r
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const HOOK = path.join(ROOT, 'plugins', 'dazzer-chat-bridge', 'hooks', 'no-numbers.mjs');
 const j = (...p) => p.join('');
+const runHook = (input) => spawnSync('node', [HOOK], { input: JSON.stringify(input) }).stdout.toString();
 
 // Each is written as a person would type it in a chat.
 export const PHONES = [
@@ -62,3 +63,29 @@ for (const s of NOT_PHONES) {
     assert.equal(hasNumber(s), false);
   });
 }
+
+// Forms the independent review found getting through: glued to a word or a full stop, en dashes
+// and slashes, a 9-digit national number, and a number at the start of a new line in a save.
+const GLUED = [
+  ['tel,', j('054', '555', '0123')],
+  ['phone', j('054', '555', '0123')],
+  ['Tel.', j('054-', '555-', '0123')],
+  ['', j('054–', '555–', '0123')],
+  ['', j('054/', '5550123')],
+  ['call ', j('03', '5550', '123')],
+];
+for (const [lead, n] of GLUED) {
+  test(`hidden when written ${JSON.stringify(lead + n.replace(/\d/g, '9'))}`, () => {
+    const out = redactNumbers(`${lead}${n} please`);
+    assert.doesNotMatch(out, /\d{3}/, out);
+  });
+}
+
+test('a number at the start of a new line in a save is blocked', () => {
+  const r = runHook({ tool_name: 'mcp__dazzer__remember', tool_input: { details: `Dana:\n${j('054', '555', '0123')}` } });
+  assert.match(r, /deny/);
+});
+
+test('a date with slashes is left alone', () => {
+  assert.equal(redactNumbers('Signed on 12/05/2026.'), 'Signed on 12/05/2026.');
+});

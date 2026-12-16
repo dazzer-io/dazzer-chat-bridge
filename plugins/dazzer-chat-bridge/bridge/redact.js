@@ -5,12 +5,15 @@
 // What counts as a phone number, so the promise in the README is exact:
 //   - a WhatsApp chat id (digits, then @ and s.whatsapp.net, lid, g.us or c.us);
 //   - anything starting with + and holding 7 to 15 digits, with spaces, dashes,
-//     dots or brackets between them;
-//   - 7 to 15 digits written with spaces, dashes, dots or brackets between groups,
-//     in any country's grouping, landlines included, and a full stop or comma
-//     straight after it does not hide it;
-//   - 10 to 15 digits written with nothing between them.
-// Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026),
+//     dots, slashes or brackets between them;
+//   - 7 to 15 digits written with spaces, dashes (en and em dashes too), dots,
+//     slashes or brackets between groups, in any country's grouping, landlines
+//     included; a word, a full stop or a comma right before or after it does not
+//     hide it (tel.054-..., phone0541...);
+//   - 10 to 15 digits written with nothing between them, or 9 starting with 0.
+// Not covered: digits in other scripts (Arabic-Indic, full-width), and a bare
+// 9-digit number that does not start with 0.
+// Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026, 12/05/2026),
 // year ranges (2025-2026), amounts grouped in thousands (1,500,000, 1.500.000,
 // 1 500 000), times, lists of figures with two or more lone digits (0 0 820 200),
 // and any figure under 7 digits.
@@ -18,11 +21,12 @@ const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
 // A run that may be a number: an optional +, an optional opening bracket, then
 // digits with spaces, dashes, dots and brackets between them. It never starts
 // inside a word or a longer figure, and never ends where a digit follows.
-const RUN = /(?<![\w.,])(?:\+\s?)?\(?\d[\d\s().-]*\d(?!\d)/g;
+const SEP = '\\s().\\-\u2013\u2014/';
+const RUN = new RegExp(`(?<!\\d)(?<!\\d[.,])(?:\\+\\s?)?\\(?\\d[\\d${SEP}]*\\d(?!\\d)`, 'g');
 
 const DATE = [
-  /^\d{4}[-.]\d{1,2}[-.]\d{1,2}$/,             // 2026-03-03
-  /^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$/,           // 16.12.2026, 03-03-26
+  /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/,           // 2026-03-03
+  /^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}$/,         // 16.12.2026, 03-03-26, 12/05/2026
 ];
 const YEARS = /^(?:19|20)\d\d\s?-\s?(?:19|20)\d\d$/;  // 2025-2026
 const THOUSANDS = [
@@ -35,11 +39,12 @@ function isPhone(run) {
   const digits = s.replace(/\D/g, '');
   if (digits.length < 7 || digits.length > 15) return false;
   if (s.startsWith('+')) return true;
-  if (/^\d+$/.test(s)) return digits.length >= 10;
+  // Unbroken: 10 or more digits, or 9 starting with 0 (a national number such as an Israeli landline).
+  if (/^\d+$/.test(s)) return digits.length >= 10 || (digits.length === 9 && s[0] === '0');
   const bare = s.replace(/^\(|\)$/g, '');
   if (DATE.some(rx => rx.test(bare)) || YEARS.test(bare) || THOUSANDS.some(rx => rx.test(bare))) return false;
   // Two or more lone digits among the groups reads as a list of figures (0 0 820 200), not a number.
-  if (s.split(/[\s().-]+/).filter(g => g.length === 1).length >= 2) return false;
+  if (s.split(/[\s().\-\u2013\u2014/]+/).filter(g => g.length === 1).length >= 2) return false;
   return true;
 }
 
@@ -55,7 +60,7 @@ function phoneSpans(text) {
       if (gap === -1) break;
       const skip = run.slice(gap).search(/\S/) + gap;
       start += skip; run = run.slice(skip);
-      const again = run.match(/^(?:\+\s?)?\(?\d[\d\s().-]*\d/);
+      const again = run.match(new RegExp(`^(?:\\+\\s?)?\\(?\\d[\\d${SEP}]*\\d`));
       run = again ? again[0] : '';
     }
   }

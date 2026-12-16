@@ -31,11 +31,21 @@ test('family add, remove and list', () => {
   assert.equal(setup('family', 'add').status, 2);
 });
 
+test('a family name with quotes, & and shell code goes in through a file, unchanged', () => {
+  const name = "Mom & Dad's \"$(touch pwned)\"";
+  const file = path.join(home, 'name.txt');
+  fs.writeFileSync(file, name);
+  assert.equal(setup('family', 'add', '--file', file).status, 0);
+  assert.ok(JSON.parse(setup('family', 'list').stdout).family.includes(name));
+  assert.equal(fs.existsSync(path.join(home, 'pwned')), false);
+  assert.equal(setup('family', 'remove', '--file', file).status, 0);
+});
+
 test('a family chat reaches the extract as hold for a yes', () => {
   const chat = ['family-chat', 'g.us'].join('@');
   fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [chat]: { name: 'Mom and Dad', group: true } }));
-  fs.writeFileSync(path.join(home, 'msgs.jsonl'), JSON.stringify({ chat, ts: 1772532000, at: '2026-03-03T10:00:00.000Z', from: 'Dana Example', text: 'Dinner on Friday?' }) + '\n');
-  const out = JSON.parse(execFileSync('node', [path.join(BRIDGE, 'sweep.js'), '1772531000'], { env }).toString());
+  fs.writeFileSync(path.join(home, 'msgs.jsonl'), JSON.stringify({ chat, ts: Date.parse('2026-03-03T10:00:00Z') / 1000, at: '2026-03-03T10:00:00.000Z', from: 'Dana Example', text: 'Dinner on Friday?' }) + '\n');
+  const out = JSON.parse(execFileSync('node', [path.join(BRIDGE, 'sweep.js'), '2026-03-03T09:00:00Z'], { env }).toString());
   assert.deepEqual(out.hold_for_yes, ['Mom and Dad']);
 });
 

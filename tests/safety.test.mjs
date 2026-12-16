@@ -49,7 +49,7 @@ const msgs = [
 ];
 fs.writeFileSync(path.join(home, 'msgs.jsonl'), msgs.map(m => JSON.stringify(m)).join('\n') + '\n');
 const out = execFileSync('node', [path.join(BRIDGE, 'sweep.js'), String(now - 3600)], { env }).toString();
-ok(!/\d{7,}/.test(out.replace(/"newest_ts": \d+/, '')), 'reader output holds no long digit run');
+ok(!/\d{7,}/.test(out), 'reader output holds no long digit run');
 ok(out.includes('Bar Segev') && out.includes('Term sheet Thursday'), 'reader keeps names and the business line');
 ok(out.includes('unnamed chat 1') && out.includes('a group member'), 'unnamed chats and senders are labelled, not numbered');
 

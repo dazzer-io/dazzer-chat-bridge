@@ -49,12 +49,16 @@ if (cmd === 'workdays') {
 } else if (cmd === 'family') {
   // Kept on this Mac only. A brand-new Dazzer knows nobody's family, so this list
   // is what makes "items from family wait for your yes" true from the first day.
+  // A chat name is set by other people and can hold quotes or shell code, so the AI hands it over
+  // in a file (--file <file>, the name as plain text), never on the command line.
   const [op, ...words] = rest;
-  const name = words.join(' ').trim();
+  const name = words[0] === '--file'
+    ? (words[1] ? fs.readFileSync(words[1], 'utf8').trim() : '')
+    : words.join(' ').trim();
   const now = new Set(readConfig().family || []);
   if (op === 'add' && name) now.add(name);
   else if (op === 'remove' && name) now.delete(name);
-  else if (op !== 'list') fail('family add <chat name> | family remove <chat name> | family list');
+  else if (op !== 'list') fail('family add --file <file> | family remove --file <file> | family list (the file holds the chat name)');
   if (op !== 'list') writeConfig({ family: [...now] });
   console.log(JSON.stringify({ family: [...now] }));
 } else if (cmd === 'show' || !cmd) {

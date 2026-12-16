@@ -26,11 +26,16 @@ Numbers are stripped before the AI sees a message, blocked at the save, and kept
 - The reader names chats and senders and removes numbers from message text. What counts as a
   number is written at the top of `bridge/redact.js` and tested in `tests/numbers.test.mjs`: any
   number with a + and 7 to 15 digits, 7 to 15 digits grouped with spaces, dashes, dots or brackets
-  in any country's style, 10 to 15 digits written together, and WhatsApp chat ids. Dates, year
+  in any country's style (en dashes and slashes too, glued to a word or not), 10 to 15 digits
+  written together or 9 starting with 0, and WhatsApp chat ids. Dates, year
   ranges, amounts grouped in thousands and times are left alone.
 - A plugin hook denies any save to Dazzer (remember, remember_many, track, hand over, checkpoint)
-  whose input holds a phone number or chat id, and tells the AI to use the name. It acts on Dazzer's
-  connection only, never on another product's tools, and when it cannot read a save it refuses it.
+  whose input holds a phone number or chat id, and tells the AI to use the name. It is on whenever the
+  plugin is installed, for every Dazzer save in every project, not only WhatsApp work: a contact's
+  number cannot be saved to Dazzer at all while it is installed. It matches a connection whose name
+  holds "dazzer", or one named by an id (as Claude's desktop app names connectors), when the tool is
+  one of those five; so it can also stop a same-named tool of another connector the app names by
+  id. When it cannot read a save it refuses it.
 - A folder belongs to the number first linked into it. Linking a different number moves the earlier
   files aside, and the collector refuses to capture into another number's folder.
 - Items from chats the owner marks as family, and from contacts Dazzer knows as family, wait on the
