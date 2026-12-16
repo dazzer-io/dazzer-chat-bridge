@@ -8,7 +8,7 @@
 //   node setup.js alerts-command <argv...>     (empty to clear)
 //   node setup.js check-day [YYYY-MM-DD]
 //   node setup.js accept-risk                  (only after the person said yes to the account risk)
-//   node setup.js family add|remove <chat name>  (chats whose items wait for the person's yes)
+//   node setup.js family add|remove --file <file>  (the file holds the chat name; items from it wait for a yes)
 //   node setup.js family list
 import fs from 'fs';
 import path from 'path';

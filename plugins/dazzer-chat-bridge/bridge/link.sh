@@ -30,7 +30,7 @@ PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
 # Their yes is recorded by `node setup.js accept-risk`; this checks it before
 # stopping, moving or starting anything.
 if [ ! -s "$WA_HOME/consent.json" ]; then
-  cat <<'WARN'
+  cat <<WARN
 Not linked: the person has not said yes to the risk yet. Show them this first:
 
   This connects through an unofficial WhatsApp library. WhatsApp's terms do not
@@ -39,7 +39,12 @@ Not linked: the person has not said yes to the risk yet. Show them this first:
   or Meta. It reads, and it never sends a message or marks one read. Link a
   number only if you accept that risk.
 
-Only if they say yes: node setup.js accept-risk, then run link.sh again.
+  The AI reads the chats you pick, with numbers removed, so their text passes
+  through your AI provider. The people in those chats are not asked; pick only
+  chats where that is fine. Messages are kept once captured, even view-once,
+  disappearing or later deleted ones.
+
+Only if they say yes: node "$BRIDGE/setup.js" accept-risk, then run link.sh again.
 WARN
   exit 3
 fi
@@ -81,6 +86,7 @@ if [ $RC -ne 0 ]; then
   if [ -n "$BK" ] && "$NODE" -e 'const c=require(process.argv[1]+"/creds.json"); process.exit(c.account && c.me ? 0 : 1)' "$BK" 2>/dev/null; then
     mv "$AUTH" "$WA_HOME/auth.failedlink-$(date +%Y%m%dT%H%M%S)"
     mv "$BK" "$AUTH"
+    launchctl enable "gui/${UID_NUM}/${LABEL}" 2>/dev/null || true
     launchctl bootstrap "gui/${UID_NUM}" "$PLIST" 2>/dev/null || launchctl load "$PLIST" 2>/dev/null
     echo "Link did not complete. Your previous connection is restored and capture is running again."
   else
@@ -123,6 +129,7 @@ cat > "$PLIST" <<PLIST
 </plist>
 PLIST
 launchctl bootout "gui/${UID_NUM}/${LABEL}" 2>/dev/null
+launchctl enable "gui/${UID_NUM}/${LABEL}" 2>/dev/null || true
 launchctl bootstrap "gui/${UID_NUM}" "$PLIST" 2>/dev/null || launchctl load "$PLIST" 2>/dev/null
 sleep 2
 

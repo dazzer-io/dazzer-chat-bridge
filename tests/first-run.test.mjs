@@ -65,3 +65,23 @@ test('in the skill, the warning and the yes come before every link command', () 
 });
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+test('a paused collector is never read as a first run, and a pause survives a restart', () => {
+  const firstRun = SKILL.split('## First run')[1].split('1. **')[0];
+  assert.doesNotMatch(firstRun, /gives no answer or says `unlinked`/, 'a silent status still counts as a first run, so a pause would be linked again');
+  assert.match(SKILL, /launchctl print-disabled/, 'the skill gives no way to tell a pause from a stop');
+  assert.match(SKILL, /launchctl disable gui/, 'pause does not survive a restart');
+  const link = fs.readFileSync(LINK, 'utf8');
+  assert.match(link, /launchctl enable "gui\/\$\{UID_NUM\}\/\$\{LABEL\}"[^\n]*\nlaunchctl bootstrap/, 'a new link would not start a collector that was paused');
+});
+
+test('the warning link.sh prints names the people in the chats and a setup.js path that works from anywhere', () => {
+  const r = run([]);
+  assert.match(r.stdout, /not asked/, 'the people in the chats are not mentioned');
+  assert.match(r.stdout, new RegExp(`node "${PLUGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/bridge/setup\\.js" accept-risk`), 'the accept-risk path is relative');
+});
+
+test('the Dazzer check recognises a connection the desktop app names by an id', () => {
+  const step1 = SKILL.split('1. **Check Dazzer is connected.**')[1].split('2. **')[0];
+  assert.match(step1, /mcp__<id>__remember/, 'an id-named Dazzer connection reads as missing');
+});

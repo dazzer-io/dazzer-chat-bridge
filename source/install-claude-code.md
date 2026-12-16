@@ -67,7 +67,9 @@ break WhatsApp's terms, and the account can be restricted or banned. You use it 
 
 The people in the chats you pick are not asked before their messages are captured, transcribed
 and read by your AI. You are responsible for having the right to do that where you and they live,
-including recording and data-protection law. Pick only chats where that is fine.
+including recording and data-protection law. Pick only chats where that is fine. Messages are kept
+once captured, even view-once, disappearing or later deleted ones. While the plugin is installed,
+no save to Dazzer from any project can carry a phone number.
 
 What it reads and what leaves your Mac: it reads only the chats you pick. Your AI reads their text,
 with phone numbers removed, so that text passes through your AI provider like the rest of your
@@ -80,8 +82,9 @@ Linking works like WhatsApp Web. On your yes, `{{skill}}`:
 
 1. runs `bridge/link.sh`, which opens a page with a QR code. On your phone open WhatsApp, Settings,
    Linked Devices, Link a Device, and scan it. No second screen? It can use a pairing code instead:
-   give your number country code first, digits only, and enter the code on your phone under Link a
-   Device, "Link with phone number instead",
+   give your number country code first, digits only (it passes through your AI conversation, so
+   prefer the QR code when you can), and enter the code on your phone under Link a Device, "Link
+   with phone number instead",
 2. starts the background collector once the link succeeds. Only now does `localhost:4599/status`
    answer. The collector keeps running after Claude Code closes and after a restart. macOS may show
    that a background item was added, and may ask to allow notifications: that is how alerts reach you,
@@ -105,23 +108,26 @@ next say `{{skill}}`.
 
 ## Remove
 
-```sh
-claude plugin uninstall {{name}}@{{name}}
-```
-
-Then stop the collector, and remove your data, the speech model and, if nothing else uses them, the
+Stop the collector, and remove your data, the speech model and, if nothing else uses them, the
 tools it installed:
 
 ```sh
 launchctl bootout gui/$(id -u)/io.dazzer.whatsapp
+launchctl enable gui/$(id -u)/io.dazzer.whatsapp
 rm ~/Library/LaunchAgents/io.dazzer.whatsapp.plist
 rm -rf ~/.dazzer/whatsapp
 rm ~/.cache/whisper/ggml-large-v3-turbo.bin
 brew uninstall whisper-cpp ffmpeg
 ```
 
-Also remove the linked device on your phone: WhatsApp, Settings, Linked Devices. What was saved to
-your Dazzer stays there.
+Also remove the linked device on your phone: WhatsApp, Settings, Linked Devices. Last, remove the
+plugin itself:
+
+```sh
+claude plugin uninstall {{name}}@{{name}}
+```
+
+What was saved to your Dazzer stays there.
 
 ## When something is wrong
 

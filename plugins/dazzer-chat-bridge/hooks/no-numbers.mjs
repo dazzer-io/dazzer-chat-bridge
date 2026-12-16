@@ -6,8 +6,10 @@
 // hand_over, checkpoint), on a connection whose name holds "dazzer" (as Claude
 // Code names one added by address or from a Claude account), or on one the
 // Claude desktop app names by an opaque id, since there the name is not shown.
-// Another product's tools are never touched. hooks.json holds the same rule as
-// its matcher, so the hook does not even start for other tools.
+// Other tools are not touched, with one exception: a connection named by an id
+// may belong to another product, and its tools with these same names are checked
+// too (docs/decisions/0002). hooks.json holds the same rule as its matcher, so the
+// hook does not even start for other tools.
 //
 // Fails closed: input it cannot read is refused, never waved through.
 import { hasNumber } from '../bridge/redact.js';

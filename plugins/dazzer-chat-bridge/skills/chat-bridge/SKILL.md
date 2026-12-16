@@ -31,12 +31,17 @@ new code and restarts it. Every command below needs those libraries.
 
 It is a first run when the person has never linked on this Mac: the file
 `~/.dazzer/whatsapp/consent.json` or `~/.dazzer/whatsapp/owner.json` is missing,
-or `curl -s localhost:4599/status` gives no answer or says `unlinked`. Do these
+or `curl -s localhost:4599/status` says `unlinked`. When both files are there and
+status gives no answer, it is not a first run: go to Status (the collector may be
+paused on purpose, or stopped). Do these
 steps in order, and tell the person what you are about to do before each one.
 Never skip ahead to a later step.
 
 1. **Check Dazzer is connected.** Items are saved through a Dazzer save tool
-   (`remember`, from a connection named Dazzer). If none is in your tools, stop
+   (`remember`, from a connection named Dazzer). In the Claude desktop app a
+   connection can show only as an id (`mcp__<id>__remember`); one whose tools
+   include `remember`, `recall` and `resume` together is Dazzer. If none is in
+   your tools, stop
    and set it up first: on a Claude account, add the Dazzer connector (Customize,
    Connectors, add a custom connector named Dazzer at `https://graph.dazzer.io/mcp`,
    Connect, sign in); in a terminal-only setup, run
@@ -68,7 +73,10 @@ Never skip ahead to a later step.
    > before their messages are captured, transcribed and read by me. You are
    > responsible for having the right to do that where you and they live,
    > including recording and data-protection law, so pick only chats where that
-   > is fine. You can stop and remove it all at any time.
+   > is fine. Messages are kept once captured, even view-once, disappearing or
+   > later deleted ones. While the plugin is installed, no save to Dazzer from
+   > any project can carry a phone number. You can stop and remove it all at
+   > any time.
 
    Ask: "Do you want to link your number?" Go on only on a clear yes. On anything
    else, stop here. On yes, record it: `node "$BRIDGE/setup.js" accept-risk`.
@@ -119,8 +127,10 @@ Never skip ahead to a later step.
 | `owner-mismatch` | This folder belongs to another number | Link again; the old chats are moved aside |
 | `linking` | A link is in progress | Wait for it |
 
-No answer at all means the collector is not running (unless the person paused
-it, see Settings). If the person linked
+No answer at all means the collector is not running. First check whether the
+person paused it: `launchctl print-disabled gui/$(id -u) | grep io.dazzer.whatsapp`
+shows it as disabled (`=> disabled` or `=> true`). If so, say capture is paused
+and offer to resume it (Settings); never link again for a pause. If the person linked
 before, run `bash "$BRIDGE/install.sh"` (it hands the collector the current code
 and restarts it), then check again; if still nothing, read the logs below. A
 collector that is not `open` or `paused` is a skip, never a claim that nothing
@@ -148,7 +158,8 @@ below.
    `~/.dazzer/whatsapp/hold.json`, with your own file-writing tool (never through
    the shell, since chat text can hold quotes and commands), then
    `node "$BRIDGE/pending.js" add --file <file>`, then delete the file. Show it to the person; save
-   only what they approve, then `node "$BRIDGE/pending.js" done <id>`.
+   only what they approve, then `node "$BRIDGE/pending.js" done <id>`. An item
+   they turn down is closed the same way, `done <id>`, without saving it.
 5. Save each item to Dazzer: the fact in one plain sentence, the person by name,
    the source as the shortest business quote that supports it. Voice-note items
    are marked as heard, not typed, because names and figures heard from speech
@@ -172,7 +183,9 @@ without the person's yes.
 - Working days: step 9 above. A change takes effect within a minute.
 - Family: `node "$BRIDGE/setup.js" family list`, `... family add --file <file>`,
   `... family remove --file <file>` (the file holds the chat name, as in step 8).
-- Pause capture: `launchctl bootout gui/$(id -u)/io.dazzer.whatsapp`. Resume:
+- Pause capture: `launchctl disable gui/$(id -u)/io.dazzer.whatsapp`, then
+  `launchctl bootout gui/$(id -u)/io.dazzer.whatsapp`. It stays paused after a
+  restart. Resume: `launchctl enable gui/$(id -u)/io.dazzer.whatsapp`, then
   `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.dazzer.whatsapp.plist`.
   While paused, status gives no answer; that is the pause, not a fault.
 - Alerts: by default a macOS notification. To also send each alert somewhere
@@ -191,14 +204,16 @@ notes are ready.
 
 Tell the person what each step removes, then:
 
-1. `claude plugin uninstall dazzer-chat-bridge@dazzer-chat-bridge`
-2. `launchctl bootout gui/$(id -u)/io.dazzer.whatsapp` and
+1. `launchctl bootout gui/$(id -u)/io.dazzer.whatsapp`,
+   `launchctl enable gui/$(id -u)/io.dazzer.whatsapp` and
    `rm ~/Library/LaunchAgents/io.dazzer.whatsapp.plist` (the collector)
-3. `rm -rf ~/.dazzer/whatsapp` (the linked session, chosen chats, messages,
+2. `rm -rf ~/.dazzer/whatsapp` (the linked session, chosen chats, messages,
    settings)
-4. `rm ~/.cache/whisper/ggml-large-v3-turbo.bin` (the speech model)
-5. Only if nothing else on the Mac uses them: `brew uninstall whisper-cpp ffmpeg`
-6. On the phone: WhatsApp, Settings, Linked Devices, remove this device.
+3. `rm ~/.cache/whisper/ggml-large-v3-turbo.bin` (the speech model)
+4. Only if nothing else on the Mac uses them: `brew uninstall whisper-cpp ffmpeg`
+5. On the phone: WhatsApp, Settings, Linked Devices, remove this device.
+6. Last, since it removes these instructions:
+   `claude plugin uninstall dazzer-chat-bridge@dazzer-chat-bridge`
 
 What was saved to Dazzer stays there; the person removes it in Dazzer.
 
