@@ -39,7 +39,7 @@ jobs:
           fetch-depth: 0
 
       - name: Leak check
-        uses: dazzer-io/.github/leak-check@dcf586d4c349a1e20d0652f2dc614624b437ffab # dazzer-io/.github main, 16 Dec 2026
+        uses: dazzer-io/.github/leak-check@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
         with:
           key: ${{ secrets.LEAK_CHECK_KEY }}
           # This repository's own accepted findings: old commits from before the rename, named by
@@ -49,7 +49,7 @@ jobs:
       - name: Checklist, keyed items
         id: checklist
         if: ${{ !cancelled() }}
-        uses: dazzer-io/.github/checklist@dcf586d4c349a1e20d0652f2dc614624b437ffab # dazzer-io/.github main, 16 Dec 2026
+        uses: dazzer-io/.github/checklist@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
         with:
           mode: keyed
           leak-check-key: ${{ secrets.LEAK_CHECK_KEY }}
@@ -107,7 +107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dazzer-io/.github
-          ref: dcf586d4c349a1e20d0652f2dc614624b437ffab
+          ref: 7b25f12c25cd84c11678a4437af9f30ce2876a4f
           path: .shared-lint
           persist-credentials: false
 
@@ -125,7 +125,7 @@ jobs:
       # A required item that fails refuses the change. Last, because it sets up its own Node.
       - name: Checklist
         if: ${{ !cancelled() }}
-        uses: dazzer-io/.github/checklist@dcf586d4c349a1e20d0652f2dc614624b437ffab # dazzer-io/.github main, 16 Dec 2026
+        uses: dazzer-io/.github/checklist@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
         with:
           reports: ${{ runner.temp }}/test-reports
           keyed-result: ${{ needs.keyed.result }}
