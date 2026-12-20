@@ -19,6 +19,16 @@
       "runner": "node"
     },
     {
+      "glob": "plugins/dazzer-chat-bridge/bridge/link-page.js",
+      "report": "lcov",
+      "runner": "node"
+    },
+    {
+      "glob": "plugins/dazzer-chat-bridge/bridge/open-panel.js",
+      "report": null,
+      "runner": "node, as a child process: the test starts it the way the person or link.sh would, and node's test coverage reads only the test's own process"
+    },
+    {
       "glob": "plugins/dazzer-chat-bridge/bridge/transcribe.js",
       "report": "lcov",
       "runner": "node"

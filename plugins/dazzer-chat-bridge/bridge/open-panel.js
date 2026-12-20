@@ -20,7 +20,7 @@ if (!token) { console.error('The collector has not started yet (no secret in the
 
 const nonce = crypto.randomBytes(16).toString('hex');
 const answer = await new Promise((resolve) => {
-  const req = http.get({ host: '127.0.0.1', port: PORT, path: `/whoami?n=${nonce}`, headers: { Host: `localhost:${PORT}` }, setHost: false, timeout: 3000 }, (res) => {
+  const req = http.get({ host: '127.0.0.1', port: Math.trunc(Math.min(Math.max(PORT, 1), 65535)), path: `/whoami?n=${nonce}`, headers: { Host: `localhost:${PORT}` }, setHost: false, timeout: 3000 }, (res) => {
     let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve(b.trim()));
   });
   req.on('error', () => resolve(null));

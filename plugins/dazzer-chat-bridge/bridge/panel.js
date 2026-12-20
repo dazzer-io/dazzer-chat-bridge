@@ -9,7 +9,9 @@
 //     without the secret gets neither the chat list nor any change. The secret is this run's token,
 //     kept in the data folder (only this Mac user can read it). The owner's browser gets it once,
 //     from a link that open-panel.js builds after checking the port is really this user's
-//     collector, and then holds it as a cookie no script can read. The page never contains it.
+//     collector; the server answers that link with a fresh random session id, held as a cookie no
+//     script can read, so the secret itself is never stored in the browser. The page never
+//     contains either.
 //     A local script sends it as the X-Bridge-Token header.
 import crypto from 'crypto';
 import fs from 'fs';
@@ -51,11 +53,18 @@ function cookieValue(req, port) {
   return '';
 }
 
-// True when the request carries the owner's secret, as the header a script sends or the cookie the
-// owner's browser holds.
+// Session ids handed out for each secret, in memory only: a restart forgets them, and the owner
+// opens the page again with a new link.
+const sessions = new Map();
+const sessionsOf = (token) => { if (!sessions.has(token)) sessions.set(token, new Set()); return sessions.get(token); };
+
+// True when the request carries the owner's secret as the header a script sends, or a session id
+// the owner's browser got from the owner's link.
 export function tokenOk(req, token, port) {
   if (same(req.headers['x-bridge-token'], token)) return true;
-  return port !== undefined && same(cookieValue(req, port), token);
+  if (port === undefined) return false;
+  const sid = cookieValue(req, port);
+  return /^[0-9a-f]{48}$/.test(sid) && sessionsOf(token).has(sid);
 }
 
 // The owner's link: GET /?t=<secret>. Answers with the cookie and a redirect to the plain page, so
@@ -68,7 +77,9 @@ export function acceptLink(req, res, token, port) {
     res.end('refused: wrong secret');
     return true;
   }
-  res.writeHead(303, { Location: '/', 'Set-Cookie': `${cookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'Cache-Control': 'no-store' });
+  const sid = crypto.randomBytes(24).toString('hex');
+  sessionsOf(token).add(sid);
+  res.writeHead(303, { Location: '/', 'Set-Cookie': `${cookieName(port)}=${sid}; HttpOnly; SameSite=Strict; Path=/`, 'Cache-Control': 'no-store' });
   res.end();
   return true;
 }

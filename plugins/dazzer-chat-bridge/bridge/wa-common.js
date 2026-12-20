@@ -53,7 +53,9 @@ export function writeConfig(patch) {
   fs.writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2));
   return next;
 }
-export const PORT = Number(process.env.WA_PORT) || readConfig().port || 4599;
+// Always a whole number in the port range, whatever the environment or config file holds.
+const asPort = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 0; };
+export const PORT = asPort(process.env.WA_PORT) || asPort(readConfig().port) || 4599;
 
 // Baileys logger fully silenced: its per-frame debug output grows to gigabytes.
 // A silent pino emits nothing, so collector.log has ONE writer (our log() below)

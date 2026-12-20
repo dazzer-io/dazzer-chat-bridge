@@ -99,6 +99,7 @@ test('the owner opens the page with the secret from their own folder; the page a
   assert.match(page.body, /Chats scanned into Dazzer/);
   assert.match(page.body, /Deal room/);
   assert.ok(!page.body.includes(token), 'the page carries the token');
+  assert.ok(!cookie.includes(token), 'the browser stores the secret itself');
   const save = await ask('POST', '/save', { Origin: `http://localhost:${port}`, 'Content-Type': 'application/json', Cookie: cookie }, JSON.stringify([A, B]));
   assert.equal(save.status, 200, save.body);
   assert.deepEqual(chosen(), [A, B]);
