@@ -128,7 +128,7 @@ async function showQR(qr) {
   console.clear();
   console.log(`\nScan in WhatsApp: Settings, Linked Devices, Link a Device.`);
   console.log(qrPage?.serving
-    ? `A page with the same live code is open in your browser (http://localhost:${PORT}).\n`
+    ? `A page with the same live code is open in your browser (http://127.0.0.1:${PORT}).\n`
     : `The linking page could not open (port ${PORT} is in use). Scan the code below.\n`);
   qrcodeTerminal.generate(qr, { small: true });
 }

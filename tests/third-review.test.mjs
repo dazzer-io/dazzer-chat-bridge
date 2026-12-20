@@ -131,3 +131,35 @@ test('two Mac users on one port: the message tells the second one how to get the
   assert.match(read('open-panel.js'), /set WA_PORT/);
   assert.match(read('link.sh'), /set WA_PORT/);
 });
+
+// Ben's final read: `localhost` can resolve to [::1], where another Mac user can listen on the same
+// port without clashing with the owner's 127.0.0.1 socket. The browser and every status read must
+// go to 127.0.0.1, the address that was checked.
+test('with another user listening on [::1] at the same port, the linking page opens 127.0.0.1 and the squatter gets nothing', async (t) => {
+  const { startQrPage } = await import(path.join(BRIDGE, 'link-page.js'));
+  const p = await freePort();
+  let hits = 0;
+  const squatter = http.createServer((q, r) => { hits++; r.end('theirs'); });
+  const bound = await new Promise((r) => { squatter.once('error', () => r(false)); squatter.listen(p, '::1', () => r(true)); });
+  if (!bound) { t.skip('this machine has no IPv6 loopback'); return; }
+  const opened = [];
+  const page = startQrPage({ port: p, render: () => ({}), open: (u) => opened.push(u), say: () => {}, html: "<script>const SID='__SESSION__'</script>" });
+  await page.ready;
+  try {
+    assert.equal(opened.length, 1);
+    const u = new URL(opened[0]);
+    assert.equal(u.hostname, '127.0.0.1', `the browser is sent to ${u.hostname}, which may reach [::1]`);
+    const got = await new Promise((res, rej) => http.get(opened[0], (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => res({ s: r.statusCode, b })); }).on('error', rej));
+    assert.equal(got.s, 200, got.b);
+    assert.match(got.b, /SID='[0-9a-f]{48}'/);
+    assert.equal(hits, 0, 'the other user\'s server received the link');
+  } finally { page.close(); squatter.close(); }
+});
+
+test('open-panel, the console lines and every status read name 127.0.0.1, never localhost', () => {
+  assert.match(read('open-panel.js'), /execFile\('open', \[`http:\/\/127\.0\.0\.1:\$\{PORT\}\//);
+  const files = ['open-panel.js', 'link-page.js', 'link.js', 'link.sh', 'collector.js'].map((f) => [f, read(f)]);
+  files.push(['SKILL.md', fs.readFileSync(path.join(BRIDGE, '..', 'skills', 'chat-bridge', 'SKILL.md'), 'utf8')]);
+  for (const f of ['docs/how-it-works.md', 'docs/install/claude-code.md', 'source/install-claude-code.md']) files.push([f, fs.readFileSync(path.join(ROOT, f), 'utf8')]);
+  for (const [f, s] of files) assert.doesNotMatch(s, /https?:\/\/localhost|localhost:(4599|\$\{)/, `${f} still sends someone to localhost`);
+});

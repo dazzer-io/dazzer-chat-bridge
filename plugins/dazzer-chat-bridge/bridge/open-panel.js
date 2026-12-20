@@ -20,7 +20,7 @@ if (!token) { console.error('The collector has not started yet (no secret in the
 
 const nonce = crypto.randomBytes(16).toString('hex');
 const answer = await new Promise((resolve) => {
-  const req = http.get({ host: '127.0.0.1', port: Math.trunc(Math.min(Math.max(PORT, 1), 65535)), path: `/whoami?n=${nonce}`, headers: { Host: `localhost:${PORT}` }, setHost: false, timeout: 3000 }, (res) => {
+  const req = http.get({ host: '127.0.0.1', port: Math.trunc(Math.min(Math.max(PORT, 1), 65535)), path: `/whoami?n=${nonce}`, headers: { Host: `127.0.0.1:${PORT}` }, setHost: false, timeout: 3000 }, (res) => {
     let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve(b.trim()));
   });
   req.on('error', () => resolve(null));
@@ -35,7 +35,9 @@ if (!ok) {
   process.exit(3);
 }
 if (check) { console.log(`Port ${PORT} is your collector.`); process.exit(0); }
-execFile('open', [`http://localhost:${PORT}/?${oneTimeLink(token)}`], (e) => {
+// 127.0.0.1, the address just checked: `localhost` can reach [::1], where another Mac user can
+// listen on the same port.
+execFile('open', [`http://127.0.0.1:${PORT}/?${oneTimeLink(token)}`], (e) => {
   if (e) { console.error(`Could not open the browser: ${e.message}`); process.exit(1); }
-  console.log(`The chat picker is open in your browser (http://localhost:${PORT}).`);
+  console.log(`The chat picker is open in your browser (http://127.0.0.1:${PORT}).`);
 });

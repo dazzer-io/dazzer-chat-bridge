@@ -34,7 +34,9 @@ export function startQrPage({ port, render, open, say, html = '<!doctype html><t
   page.ready = new Promise((resolve) => {
     server.once('listening', () => {
       page.serving = true;
-      open(`http://localhost:${port}/?${oneTimeLink(secret)}`);
+      // 127.0.0.1, the address this server holds: `localhost` can reach [::1], where another Mac
+      // user can listen on the same port.
+      open(`http://127.0.0.1:${port}/?${oneTimeLink(secret)}`);
       resolve();
     });
     server.once('error', (e) => {

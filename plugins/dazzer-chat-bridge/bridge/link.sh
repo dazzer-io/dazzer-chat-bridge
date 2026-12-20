@@ -169,11 +169,11 @@ if [ "$check" = 3 ]; then
 elif [ "$check" != 0 ]; then
   echo "Linked. The collector is still starting. Check again in a minute with:"
   echo "  WA_HOME=\"$WA_HOME\" WA_PORT=${PORT} node \"$BRIDGE/open-panel.js\" --check"
-elif curl -s "http://localhost:${PORT}/health" | grep -q "^ok"; then
+elif curl -s "http://127.0.0.1:${PORT}/health" | grep -q "^ok"; then
   echo "Linked, and the collector is up and connected."
 else
   echo "Linked. Collector starting, status:"
-  curl -s "http://localhost:${PORT}/status" 2>/dev/null || echo "   (starting...)"
+  curl -s "http://127.0.0.1:${PORT}/status" 2>/dev/null || echo "   (starting...)"
 fi
 echo
 echo "Choose chats: node \"$BRIDGE/open-panel.js\" (opens the picker in your browser)"

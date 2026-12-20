@@ -7,8 +7,8 @@
 | `bridge/install.sh` | Installs the speech tools, the libraries and the speech model (from a fixed revision, checked against its SHA-256). Starts nothing; after an update it hands a running collector the new code. |
 | `bridge/link.sh`, `bridge/link.js` | Links your number as a companion device, by QR code or a pairing code, then starts the collector. Refuses to run until your yes to the account risk is recorded (`setup.js accept-risk`). One client at a time: it stops the collector first, keeps the previous session aside, restores it if the link fails, and deletes it once the new link works. |
 | `bridge/deploy.sh` | Gives the collector its own copy of the code in `~/.dazzer/whatsapp/app`, so a plugin update cannot pull it out from under the running job, and a launcher that finds Node.js 20 or newer each time and notifies you if there is none. |
-| `bridge/collector.js` | Always on, under launchd as `io.dazzer.whatsapp`. Captures the chosen chats into `~/.dazzer/whatsapp/msgs.jsonl`, serves the chat picker and `/status` on `localhost:4599`. |
-| `bridge/panel.js` | Who may talk to `localhost:4599`: only requests naming this Mac as their host, from no web page or the page itself, and, for the chat list or any change, carrying the owner's secret. |
+| `bridge/collector.js` | Always on, under launchd as `io.dazzer.whatsapp`. Captures the chosen chats into `~/.dazzer/whatsapp/msgs.jsonl`, serves the chat picker and `/status` on `127.0.0.1:4599`. |
+| `bridge/panel.js` | Who may talk to `127.0.0.1:4599`: only requests naming this Mac as their host, from no web page or the page itself, and, for the chat list or any change, carrying the owner's secret. |
 | `bridge/open-panel.js` | Opens the chat picker for this Mac user, after the collector on the port proves it holds their secret. |
 | `bridge/link-page.js` | The live QR page while linking: opened only once this run serves it, readable only with this run's secret. |
 | `bridge/watch.js` | One id per chat, the alerts' timing, the day-off gap report and the backfill budget. |
@@ -34,7 +34,7 @@
 
 ## Status
 
-`curl -s localhost:4599/status` returns the state: `open`, `paused` (a day off), `connecting`,
+`curl -s 127.0.0.1:4599/status` returns the state: `open`, `paused` (a day off), `connecting`,
 `reconnecting`, `loop`, `linking`, `unlinked`, `loggedout`, `owner-mismatch` or `needs-consent` (a
 different number was linked and has not said yes to the account risk; nothing is captured until it does). `/health` answers
 `ok` only when linked and connected, or paused on purpose. Nothing answers before the first link:

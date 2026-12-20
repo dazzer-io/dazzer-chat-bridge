@@ -85,7 +85,7 @@ Linking works like WhatsApp Web. On your yes, `/chat-bridge`:
    give your number country code first, digits only (it passes through your AI conversation, so
    prefer the QR code when you can), and enter the code on your phone under Link a Device, "Link
    with phone number instead",
-2. starts the background collector once the link succeeds. Only now does `localhost:4599/status`
+2. starts the background collector once the link succeeds. Only now does `127.0.0.1:4599/status`
    answer. The collector keeps running after Claude Code closes and after a restart. macOS may show
    that a background item was added, and may ask to allow notifications: that is how alerts reach you,
 3. opens the chat picker in your browser (only for you: other users of the Mac get a refusal), and

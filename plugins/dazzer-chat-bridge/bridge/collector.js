@@ -565,7 +565,7 @@ server.on('error', (e) => {
   alert('panel-port', `The chat picker could not open: ${why}. Capture goes on.`);
   setTimeout(() => server.listen(PORT, '127.0.0.1'), 60000);
 });
-server.on('listening', () => { writeStatus({ panel: 'ok' }); log(`control panel + status on http://localhost:${PORT}`); });
+server.on('listening', () => { writeStatus({ panel: 'ok' }); log(`control panel + status on http://127.0.0.1:${PORT}`); });
 server.listen(PORT, '127.0.0.1');
 
 function page(sid) {

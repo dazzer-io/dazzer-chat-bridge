@@ -33,7 +33,7 @@ new code and restarts it. Every command below needs those libraries.
 
 It is a first run when the person has never linked on this Mac: the file
 `~/.dazzer/whatsapp/consent.json` or `~/.dazzer/whatsapp/owner.json` is missing,
-or `curl -s localhost:4599/status` says `unlinked`. When both files are there and
+or `curl -s 127.0.0.1:4599/status` says `unlinked`. When both files are there and
 status gives no answer, it is not a first run: go to Status (the collector may be
 paused on purpose, or stopped). Do these
 steps in order, and tell the person what you are about to do before each one.
@@ -98,7 +98,7 @@ Never skip ahead to a later step.
    only in the terminal. Linking takes
    up to 6 minutes before it gives up, longer than a command's usual 2-minute
    limit: run `link.sh` with a 10-minute timeout, or in the background and check
-   `curl -s localhost:4599/status` until it says `open`. If it is cut off, run it
+   `curl -s 127.0.0.1:4599/status` until it says `open`. If it is cut off, run it
    again. If a different number was linked here before, its chats are moved
    aside, not inherited; say so.
 6. **The collector starts.** A successful link starts the background collector;
@@ -107,10 +107,10 @@ Never skip ahead to a later step.
    also ask to allow notifications for Script Editor or osascript: that is how
    alerts reach them. Check `node "$BRIDGE/open-panel.js" --check` says the port is
    their collector (another Mac user's collector can answer on the same port), then
-   `curl -s localhost:4599/status` shows `open`.
+   `curl -s 127.0.0.1:4599/status` shows `open`.
 7. **Pick chats.** Run `node "$BRIDGE/open-panel.js"`: it checks the collector on the
    port is this Mac user's own, then opens the picker in their browser. The person adds
-   chats and clicks Save. Opening `http://localhost:4599` by hand shows only a refusal:
+   chats and clicks Save. Opening `http://127.0.0.1:4599` by hand shows only a refusal:
    the picker answers only its owner, since every user of the Mac shares the port. Nothing is read until they do.
    Then confirm what was saved with `node "$BRIDGE/sweep.js" --coverage`: `chosen_chats`
    lists the chosen chats by name. If the picker shows no chats, wait a minute for
@@ -136,7 +136,7 @@ Never skip ahead to a later step.
 
 ## Status
 
-`curl -s localhost:4599/status`. `state` is:
+`curl -s 127.0.0.1:4599/status`. `state` is:
 
 | State | Meaning | What to say or do |
 |---|---|---|
