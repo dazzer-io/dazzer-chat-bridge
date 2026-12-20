@@ -25,7 +25,12 @@ if (cmd === 'add') {
   if (!it || typeof it !== 'object' || Array.isArray(it)) { console.error('the file must hold one JSON object'); process.exit(2); }
   const items = read();
   const id = String((items.reduce((m, i) => Math.max(m, Number(i.id) || 0), 0)) + 1);
-  const clean = Object.fromEntries(Object.entries(it).map(([k, v]) => [k, typeof v === 'string' ? redactNumbers(v) : v]));
+  // Numbers are removed at every depth, in keys too.
+  const scrub = (v) => typeof v === 'string' ? redactNumbers(v)
+    : Array.isArray(v) ? v.map(scrub)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [redactNumbers(k), scrub(x)]))
+    : v;
+  const clean = scrub(it);
   items.push({ id, ...clean, heldAt: new Date().toISOString() });
   write(items);
   console.log(JSON.stringify({ held: id }));

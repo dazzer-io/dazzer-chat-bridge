@@ -25,6 +25,9 @@ export const WHITELIST_PATH = path.join(HOME, 'whitelist.json');
 export const CHATS_CACHE_PATH = path.join(HOME, 'chats-cache.json');
 export const MSGS_PATH = path.join(HOME, 'msgs.jsonl');
 export const GAP_REPORTS_PATH = path.join(HOME, 'gap-reports.jsonl');
+// Private id to phone id, learned from messages that carry both (watch.js makeCanon).
+export const LID_MAP_PATH = path.join(HOME, 'lid-map.json');
+export const CONSENT_PATH = path.join(HOME, 'consent.json');
 const LOG_CAP_BYTES = 15 * 1024 * 1024;   // rotate collector.log past 15 MB
 
 // ---- settings ----
@@ -121,7 +124,10 @@ export function alert(key, message, minGapMs = 60 * 60 * 1000) {
 // recorded at first link; a different number moves the previous person's files
 // aside (kept, never read again by the collector) before anything is captured.
 export const OWNER_PATH = path.join(HOME, 'owner.json');
-const PERSONAL_FILES = ['whitelist.json', 'chats-cache.json', 'msgs.jsonl', 'gap-reports.jsonl', 'watermark.json', 'pending-approval.jsonl', 'config.json'];
+// What one person's capture leaves behind. With no owner recorded, these mean someone else's chats.
+const DATA_FILES = ['whitelist.json', 'chats-cache.json', 'msgs.jsonl', 'gap-reports.jsonl', 'watermark.json', 'pending-approval.jsonl', 'lid-map.json'];
+// Moved aside together on a change of owner. The risk yes goes too: a new number says yes again.
+const PERSONAL_FILES = [...DATA_FILES, 'config.json', 'consent.json'];
 export function numberOf(jid) { return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, ''); }
 export function readOwner() { try { return JSON.parse(fs.readFileSync(OWNER_PATH, 'utf8')).number || null; } catch { return null; } }
 // null when the linked number matches the recorded owner (or none is recorded yet).
@@ -130,18 +136,34 @@ export function ownerMismatch(meJid) {
   if (!me || !owner || me === owner) return null;
   return { owner, linked: me };
 }
+// Someone who linked before owners were recorded: stamp the folder from the session still linked,
+// so their chats stay theirs. Run by link.sh before it moves that session aside, and by the
+// collector on start. Never overwrites a recorded owner. True when it stamped.
+export function stampOwner(meJid) {
+  const me = numberOf(meJid);
+  if (!me || readOwner()) return false;
+  fs.writeFileSync(OWNER_PATH, JSON.stringify({ number: me, since: new Date().toISOString(), stampedFrom: 'the session linked before owners were recorded' }, null, 2), { mode: 0o600 });
+  return true;
+}
+// The person's recorded yes to the account risk, for the number linked now.
+export function consentGiven() {
+  try { return !!JSON.parse(fs.readFileSync(CONSENT_PATH, 'utf8')).acceptedAt; } catch { return false; }
+}
 // Called right after a successful link. Returns where a previous owner's files went, if anywhere.
+// A different owner, or chats left with no owner recorded (whose they are cannot be known), are
+// moved aside. A fresh folder keeps the yes the person gave just before linking.
 export function claimOwner(meJid) {
   const me = numberOf(meJid);
   if (!me) return null;
   const owner = readOwner();
   let archived = null;
   const leftovers = PERSONAL_FILES.filter(f => fs.existsSync(path.join(HOME, f)));
-  if (owner && owner !== me && leftovers.length) {
+  const strangers = owner ? owner !== me : DATA_FILES.some(f => fs.existsSync(path.join(HOME, f)));
+  if (strangers && leftovers.length) {
     archived = path.join(HOME, `previous-owner-${new Date().toISOString().replace(/[:.]/g, '-')}`);
     fs.mkdirSync(archived, { recursive: true, mode: 0o700 });
     for (const f of leftovers) fs.renameSync(path.join(HOME, f), path.join(archived, f));
-    log(`a different number was linked; the previous owner's ${leftovers.length} file(s) moved to ${archived}`);
+    log(`a different number was linked (or chats were left with no owner); ${leftovers.length} file(s) moved to ${archived}`);
   }
   fs.writeFileSync(OWNER_PATH, JSON.stringify({ number: me, since: new Date().toISOString() }, null, 2), { mode: 0o600 });
   return archived;

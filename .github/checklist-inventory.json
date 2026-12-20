@@ -83,6 +83,10 @@
     {
       "glob": "scripts/*.mjs",
       "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"
+    },
+    {
+      "glob": "tests/recorded/*.mjs",
+      "reason": "recorded message shapes the tests read, with invented ids; never installed or run on a user's machine"
     }
   ]
 }

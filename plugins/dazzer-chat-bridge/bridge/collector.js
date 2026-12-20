@@ -13,11 +13,11 @@
 import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, fetchLatestWaWebVersion, DisconnectReason, downloadMediaMessage } from '@whiskeysockets/baileys';
 import http from 'http';
 import fs from 'fs';
-import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch } from './wa-common.js';
+import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch, stampOwner, consentGiven, LID_MAP_PATH } from './wa-common.js';
 import { workdayVerdict, gateEnabled, dayKey, ensureIsraeliHolidays } from './workdays.js';
 import { queueTranscription, transcriberReady, fmtSecs } from './transcribe.js';
 import { localOnly, makeToken, tokenOk, acceptLink, prove, NO_SECRET } from './panel.js';
-import { makeCanon, silentAlertDue, gapReport, backfillStep } from './watch.js';
+import { makeCanon, silentAlertDue, gapReport, backfillStep, isChosen, nameFromMessage } from './watch.js';
 
 const wlPath = WHITELIST_PATH;
 const cachePath = CHATS_CACHE_PATH;
@@ -66,7 +66,7 @@ function voiceOf(m){
 const lastKey = new Map(); // chatId -> {key, ts}  (anchor for history backfill)
 // One id per chat (watch.js): a chat WhatsApp names by its private @lid id and
 // by its phone id is the same chat everywhere below.
-const canon = makeCanon(AUTH_DIR);
+const canon = makeCanon(AUTH_DIR, LID_MAP_PATH);
 function loadWhitelist() { try { return JSON.parse(fs.readFileSync(wlPath, 'utf8')).chats || []; } catch { return []; } }
 function saveWhitelist(ids) {
   fs.writeFileSync(wlPath, JSON.stringify({
@@ -84,15 +84,18 @@ function note(c) {
   const id = c?.id || c?.jid;
   if (!id || id === 'status@broadcast') return;
   const prev = chats.get(id) || {};
-  const name = c.name || c.subject || c.notify || c.verifiedName || prev.name || id;
+  const real = c.name || c.subject || c.notify || c.verifiedName;
+  const name = real || prev.name || id;
   const ts = Math.max(Number(c.conversationTimestamp) || 0, prev.ts || 0);
-  chats.set(id, { ...prev, name, ts, group: id.endsWith('@g.us') }); flush();
+  chats.set(id, { ...prev, name, provisional: real ? false : !!prev.provisional, ts, group: id.endsWith('@g.us') }); flush();
 }
 function noteMsg(m) {
   const id = m.key?.remoteJid; if (!id || id === 'status@broadcast') return;
   const prev = chats.get(id) || {};
   const ts = Math.max(Number(m.messageTimestamp) || 0, prev.ts || 0);
-  chats.set(id, { ...prev, name: prev.name || m.pushName || id, ts, group: id.endsWith('@g.us') }); flush();
+  // A group is never named after whoever spoke first; a sender's own profile name is provisional.
+  const { name, provisional } = nameFromMessage(prev, m);
+  chats.set(id, { ...prev, name, provisional, ts, group: id.endsWith('@g.us') }); flush();
 }
 // Last message seen per chat (text OR voice note), saved or not. `sweep.js --coverage` compares
 // it with what msgs.jsonl holds, so a chosen chat that is active but saving
@@ -195,14 +198,15 @@ function captureMessage(m, histFlag) {
   const id = m.key?.remoteJid; if (!id) return;
   // remoteJidAlt is the SENDER's phone alias (decode-wa-message.js:180). On a
   // message the owner sent, that is their own number, so only trust it on incoming ones.
+  // A chat chosen by either of its ids is captured, and messages carrying both teach the link.
+  const chosenNow = isChosen(canon, whitelistSet(), m.key);
   const nid = canon(id, m.key?.fromMe ? undefined : m.key?.remoteJidAlt);
   const body = textOf(m);
   const voice = body ? null : voiceOf(m);
   if (!body && !voice) return;
   const ts = Number(m.messageTimestamp) || 0;
   noteText(id, ts);                    // sighting covers voice too
-  const wl = whitelistSet();
-  if (!(wl.has(id) || wl.has(nid) || chosenCanon().has(nid))) return;
+  if (!chosenNow) return;
   const rec = { chat: nid, at: new Date(ts*1000).toISOString(), from: m.key.fromMe ? 'me' : (m.pushName || m.key.participant || id), ts };
   if (histFlag) rec.hist = true;
   if (voice) return captureVoice(m, rec, voice, histFlag);
@@ -440,6 +444,8 @@ pruneAuth();
 setInterval(pruneAuth, 24 * 3600 * 1000);
 
 // ---- start (or stay idle if not linked) ----
+// Someone who linked before owners were recorded: their folder is stamped from this session.
+if (linked() && stampOwner(state.creds?.me?.id)) log('owner recorded from the linked session (linked before owners were recorded)');
 const mismatch = linked() ? ownerMismatch(state.creds?.me?.id) : null;
 if (mismatch) {
   // Never capture into another person's chat list. link.sh moves their files
@@ -448,6 +454,20 @@ if (mismatch) {
   writeStatus({ state: 'owner-mismatch', linked: true, note: 'this folder holds another number\'s chats; link again with link.sh, which moves them aside' });
   alert('wa-owner', 'WhatsApp capture is stopped: the linked number is not the one this folder belongs to. Link again with /chat-bridge so the previous chats are moved aside first.');
   log(`owner mismatch (folder belongs to a different number than the one linked); not capturing`);
+} else if (linked() && !consentGiven()) {
+  // A number linked into this folder without its own yes to the account risk (a different number
+  // replaced the previous owner): nothing is captured until the person says yes.
+  stopped = true;
+  writeStatus({ state: 'needs-consent', linked: true, note: 'a different number was linked: show the risk again, then node setup.js accept-risk' });
+  alert('wa-consent', 'WhatsApp capture is waiting: the newly linked number needs a yes to the account risk. Say /chat-bridge in Claude Code.');
+  log('linked, but no yes to the account risk for this number; not capturing until it is given');
+  const waitForYes = setInterval(() => {
+    if (!consentGiven()) return;
+    clearInterval(waitForYes);
+    stopped = false;
+    log('yes to the account risk recorded; connecting');
+    connect();
+  }, 60000);
 } else if (!linked()) {
   stopped = true;
   writeStatus({ state: 'unlinked', linked: false, registered: undefined, me: state.creds?.me?.id || null, note: 'not linked: link with /chat-bridge; collector idle (will not pair)' });
@@ -541,7 +561,7 @@ server.listen(PORT, '127.0.0.1');
 
 function page() {
   const selected = loadWhitelist();
-  const data = [...chats.entries()].map(([id, v]) => ({ id, name: String(v.name), ts: v.ts || 0, group: !!v.group }));
+  const data = [...chats.entries()].map(([id, v]) => ({ id, name: String(v.name) + (v.provisional ? ' (their profile name, not yet confirmed)' : ''), ts: v.ts || 0, group: !!v.group }));
   return `<!doctype html><meta charset="utf-8"><title>WhatsApp chats</title>
 <style>
  body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 20px;color:#111}

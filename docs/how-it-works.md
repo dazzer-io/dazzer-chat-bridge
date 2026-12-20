@@ -13,7 +13,7 @@
 | `bridge/link-page.js` | The live QR page while linking: opened only once this run serves it, readable only with this run's secret. |
 | `bridge/watch.js` | One id per chat, the alerts' timing, the day-off gap report and the backfill budget. |
 | `bridge/transcribe.js` | Turns voice notes into text with ffmpeg and whisper.cpp on your Mac. One at a time; the audio is deleted after each attempt. A note that cannot be transcribed is still logged as a placeholder, so it never vanishes. |
-| `bridge/sweep.js` | Prints what was captured since the last run, grouped by chat, with names and no numbers. `--coverage` lists chosen chats that look active but saved nothing. |
+| `bridge/sweep.js` | Prints what was captured since the last run, grouped by chat, with names and no numbers. `--coverage` lists chosen chats that look active but saved nothing, and chats chosen by a private id whose phone id is not known yet. |
 | `bridge/pending.js` | Holds items from family chats until you approve them. It reads each item from a file, never from a command line. |
 | `bridge/setup.js`, `bridge/workdays.js` | Your settings: which days you work (`every-day`, `weekly mon,tue,...`, or `israel`: Sunday to Thursday, minus Israeli office-closed days), which chats are family, an alerts command, and your recorded yes to the risk. A change takes effect within a minute, with no restart. |
 | `hooks/no-numbers.mjs` | Blocks any save to Dazzer that carries a phone number or a WhatsApp chat id. |
@@ -35,7 +35,8 @@
 ## Status
 
 `curl -s localhost:4599/status` returns the state: `open`, `paused` (a day off), `connecting`,
-`reconnecting`, `loop`, `linking`, `unlinked`, `loggedout` or `owner-mismatch`. `/health` answers
+`reconnecting`, `loop`, `linking`, `unlinked`, `loggedout`, `owner-mismatch` or `needs-consent` (a
+different number was linked and has not said yes to the account risk; nothing is captured until it does). `/health` answers
 `ok` only when linked and connected, or paused on purpose. Nothing answers before the first link:
 the collector starts when the link succeeds.
 

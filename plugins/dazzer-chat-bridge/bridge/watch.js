@@ -9,21 +9,77 @@ import path from 'path';
 // s.whatsapp.net server) or by a private id (digits, then the lid server). The linked session keeps a map between them. Every
 // comparison (chosen chats, saved records, backfill anchors, gap reports) goes
 // through canon(), so one chat is never counted as two.
-export function makeCanon(authDir) {
+// Messages that carry both ids teach the link (learn), kept in learnedPath so the read and the
+// coverage check, which run as other processes, see it too.
+export function makeCanon(authDir, learnedPath) {
   const known = new Map();
-  return function canon(id, alt) {
+  let learned = null;
+  const loadLearned = () => {
+    if (learned) return learned;
+    learned = {};
+    if (learnedPath) { try { learned = JSON.parse(fs.readFileSync(learnedPath, 'utf8')) || {}; } catch {} }
+    return learned;
+  };
+  const user = (jid) => String(jid).split('@')[0].split(':')[0];
+  function canon(id, alt) {
     if (!id || !String(id).endsWith('@lid')) return id;
     if (alt && alt.endsWith('@s.whatsapp.net')) return alt.replace(/:\d+@/, '@');
-    const lid = id.slice(0, -4).split(':')[0];
+    const lid = user(id);
     if (!known.has(lid)) {
       try {
         const phone = JSON.parse(fs.readFileSync(path.join(authDir, `lid-mapping-${lid}_reverse.json`), 'utf8'));
         if (phone) known.set(lid, String(phone));
       } catch {}
+      const l = loadLearned()[lid];
+      if (!known.has(lid) && l) known.set(lid, String(l));
     }
     const p = known.get(lid);
     return p ? `${p}@s.whatsapp.net` : id;
+  }
+  // Record that a private id and a phone id are one chat. True when it was new.
+  canon.learn = (a, b) => {
+    const [lidJid, phoneJid] = String(a).endsWith('@lid') ? [a, b] : [b, a];
+    if (!String(lidJid).endsWith('@lid') || !String(phoneJid).endsWith('@s.whatsapp.net')) return false;
+    const lid = user(lidJid), phone = user(phoneJid);
+    if (known.get(lid) === phone) return false;
+    known.set(lid, phone);
+    const map = loadLearned();
+    map[lid] = phone;
+    if (learnedPath) { try { fs.writeFileSync(learnedPath, JSON.stringify(map), { mode: 0o600 }); } catch {} }
+    return true;
   };
+  return canon;
+}
+
+// Learn the link from one message key: the chat's two ids, and a group sender's two ids. On a
+// message the owner sent, remoteJidAlt is the owner's own number, never the chat's, so it is
+// learned from incoming messages only.
+export function learnFromKey(canon, key = {}) {
+  if (key.remoteJid && key.remoteJidAlt && !key.fromMe) canon.learn(key.remoteJid, key.remoteJidAlt);
+  if (key.participant && key.participantAlt) canon.learn(key.participant, key.participantAlt);
+}
+
+// Whether a message belongs to a chosen chat. A chat chosen by its private id stays chosen when
+// its messages arrive under its phone id, and the other way round.
+export function isChosen(canon, chosen, key = {}) {
+  learnFromKey(canon, key);
+  const id = key.remoteJid;
+  if (!id) return false;
+  const alt = key.fromMe ? undefined : key.remoteJidAlt;
+  const nid = canon(id, alt);
+  if (chosen.has(id) || chosen.has(nid) || (alt && chosen.has(alt))) return true;
+  for (const c of chosen) if (canon(c) === nid) return true;
+  return false;
+}
+
+// The name a chat gets from a message, before WhatsApp sends its real name. A group is never
+// named after whoever spoke first; a one-to-one chat may take the sender's own profile name,
+// marked provisional until a contact or chat name arrives.
+export function nameFromMessage(prev = {}, m = {}) {
+  const id = m.key?.remoteJid || '';
+  if (prev.name && prev.name !== id) return { name: prev.name, provisional: !!prev.provisional };
+  if (id.endsWith('@g.us') || !m.pushName || m.key?.fromMe) return { name: id, provisional: false };
+  return { name: m.pushName, provisional: true };
 }
 
 // ---- connected, but nothing arriving ----

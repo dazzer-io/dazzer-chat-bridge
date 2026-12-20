@@ -12,7 +12,7 @@
 //   node setup.js family list
 import fs from 'fs';
 import path from 'path';
-import { HOME, readConfig, writeConfig } from './wa-common.js';
+import { HOME, AUTH_DIR, CHATS_CACHE_PATH, readConfig, writeConfig, stampOwner } from './wa-common.js';
 import { workdayVerdict, ensureIsraeliHolidays } from './workdays.js';
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -46,6 +46,12 @@ if (cmd === 'workdays') {
   const file = path.join(HOME, 'consent.json');
   fs.writeFileSync(file, JSON.stringify({ acceptedAt: new Date().toISOString(), notice: 'unofficial client; the number can be suspended or banned; not affiliated with WhatsApp or Meta; reads only, never sends' }, null, 2), { mode: 0o600 });
   console.log(JSON.stringify({ recorded: file }));
+} else if (cmd === 'stamp-owner') {
+  // Run by link.sh before it moves the current session aside: a folder from before owners were
+  // recorded is stamped from the number still linked, so that person keeps their chats.
+  let me = null;
+  try { const c = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8')); if (c.account && c.me) me = c.me.id; } catch {}
+  console.log(JSON.stringify({ stamped: me ? stampOwner(me) : false }));
 } else if (cmd === 'family') {
   // Kept on this Mac only. A brand-new Dazzer knows nobody's family, so this list
   // is what makes "items from family wait for your yes" true from the first day.
@@ -56,10 +62,15 @@ if (cmd === 'workdays') {
     ? (words[1] ? fs.readFileSync(words[1], 'utf8').trim() : '')
     : words.join(' ').trim();
   const now = new Set(readConfig().family || []);
-  if (op === 'add' && name) now.add(name);
-  else if (op === 'remove' && name) now.delete(name);
+  const ids = new Set(readConfig().familyIds || []);
+  // The chats that carry this name now, as the picker shows it, recorded by id so a later rename
+  // or a second name for the same person does not lose the hold.
+  let cache = {}; try { cache = JSON.parse(fs.readFileSync(CHATS_CACHE_PATH, 'utf8')); } catch {}
+  const named = Object.entries(cache).filter(([, v]) => v && String(v.name).trim().toLowerCase() === name.toLowerCase()).map(([id]) => id);
+  if (op === 'add' && name) { now.add(name); named.forEach((id) => ids.add(id)); }
+  else if (op === 'remove' && name) { now.delete(name); named.forEach((id) => ids.delete(id)); }
   else if (op !== 'list') fail('family add --file <file> | family remove --file <file> | family list (the file holds the chat name)');
-  if (op !== 'list') writeConfig({ family: [...now] });
+  if (op !== 'list') writeConfig({ family: [...now], familyIds: [...ids] });
   console.log(JSON.stringify({ family: [...now] }));
 } else if (cmd === 'show' || !cmd) {
   console.log(JSON.stringify({ home: HOME, ...readConfig() }, null, 2));

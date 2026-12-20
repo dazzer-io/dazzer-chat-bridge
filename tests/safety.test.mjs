@@ -51,7 +51,7 @@ fs.writeFileSync(path.join(home, 'msgs.jsonl'), msgs.map(m => JSON.stringify(m))
 const out = execFileSync('node', [path.join(BRIDGE, 'sweep.js'), String(now - 3600)], { env }).toString();
 ok(!/\d{7,}/.test(out), 'reader output holds no long digit run');
 ok(out.includes('Bar Segev') && out.includes('Term sheet Thursday'), 'reader keeps names and the business line');
-ok(out.includes('unnamed chat 1') && out.includes('a group member'), 'unnamed chats and senders are labelled, not numbered');
+ok(/unnamed chat [A-Z]{3}/.test(out) && out.includes('a group member'), 'unnamed chats and senders are labelled, not numbered');
 
 // 3. A different number linked into the same folder never inherits the chats
 fs.writeFileSync(path.join(home, 'whitelist.json'), JSON.stringify({ chats: [ID_A] }));
@@ -59,7 +59,8 @@ const claim = (jid) => execFileSync('node', ['-e',
   `import('${path.join(BRIDGE, 'wa-common.js')}').then(m => console.log(JSON.stringify({ moved: m.claimOwner(${JSON.stringify(jid)}), mismatch: m.ownerMismatch(${JSON.stringify(jid)}) })))`,
 ], { env }).toString().trim().split('\n').pop();
 const first = JSON.parse(claim('1415' + '555' + '0106:12' + '@' + 's.whatsapp.net'));
-ok(first.moved === null || fs.existsSync(first.moved), 'first link records the owner');
+ok(first.moved && !fs.existsSync(path.join(home, 'whitelist.json')), 'chats left with no recorded owner are moved aside at the first link');
+fs.writeFileSync(path.join(home, 'whitelist.json'), JSON.stringify({ chats: [ID_A] }));
 const again = JSON.parse(claim('1415' + '555' + '0106:14' + '@' + 's.whatsapp.net'));
 ok(again.moved === null && fs.existsSync(path.join(home, 'whitelist.json')), 'relinking the same number keeps its chats');
 const other = JSON.parse(claim('1415' + '555' + '0107:3' + '@' + 's.whatsapp.net'));

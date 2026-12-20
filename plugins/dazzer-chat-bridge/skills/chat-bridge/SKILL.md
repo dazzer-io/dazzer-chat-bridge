@@ -106,7 +106,8 @@ Never skip ahead to a later step.
    with your own file-writing tool, then
    `node "$BRIDGE/setup.js" family add --file ~/.dazzer/whatsapp/name.txt`. Never put a
    chat name on the command line: other people set it and it can hold shell code.
-   Items from those chats always wait for their yes.
+   Items from those chats always wait for their yes. The chat is recorded by its id, so
+   a rename, or the same person seen under another name, keeps the hold.
 9. **Working days.** Ask whether capture should pause on days off, and which days
    they work: `node "$BRIDGE/setup.js" workdays every-day`, or
    `... weekly mon,tue,wed,thu,fri`, or `... israel` (Sunday to Thursday, minus
@@ -127,6 +128,7 @@ Never skip ahead to a later step.
 | `loop` | Reconnecting too often; cooling down 5 minutes | If it repeats, link again (step 5) |
 | `unlinked`, `loggedout` | Not linked, or WhatsApp ended the link | Link again (step 5) |
 | `owner-mismatch` | This folder belongs to another number | Link again; the old chats are moved aside |
+| `needs-consent` | A different number was linked; its yes to the account risk is missing | Show the risk warning (step 4) and, only on a yes, run `node "$BRIDGE/setup.js" accept-risk`; capture starts within a minute |
 | `linking` | A link is in progress | Wait for it |
 
 No answer at all means the collector is not running. First check whether the
@@ -173,7 +175,9 @@ below.
 7. When the run is done, `node "$BRIDGE/sweep.js" --mark <newest>` with the
    `newest` time the read returned, so the next run starts after it.
 8. Now and then, `node "$BRIDGE/sweep.js" --coverage`: a chosen chat listed under
-   `gaps` is active but saving nothing; say so.
+   `gaps` is active but saving nothing; say so. A chat under `no_phone_link` was chosen
+   by its private id and none of its messages has yet shown its phone id: messages that
+   arrive under the phone id alone may be missed until one carries both. Say so.
 
 Validate before finishing: every saved item names a person or company, quotes a
 business line, carries no number, and nothing from a held chat was saved

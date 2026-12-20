@@ -61,6 +61,9 @@ for _ in $(seq 1 20); do lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || 
 echo "    stopped."
 
 AUTH="$WA_HOME/auth"
+# A folder from before owners were recorded is stamped from the number still linked, before that
+# session is moved aside, so its owner keeps their chats and a different number does not get them.
+WA_HOME="$WA_HOME" "$NODE" "$BRIDGE/setup.js" stamp-owner >/dev/null 2>&1 || true
 BK=""
 if [ -d "$AUTH" ]; then
   BK="$WA_HOME/auth.previous-$(date +%Y%m%dT%H%M%S)"
@@ -102,6 +105,19 @@ for old in "$WA_HOME"/auth.previous-* "$WA_HOME"/auth.failedlink-*; do
   [ -e "$old" ] && rm -rf "$old"
 done
 
+if [ ! -s "$WA_HOME/consent.json" ]; then
+  cat <<AGAIN
+A different number was linked, so the previous chats were moved aside and the yes to the risk
+went with them. Nothing is captured until this person says yes. Show them the risk again:
+
+  This connects through an unofficial WhatsApp library. WhatsApp's terms do not
+  allow unofficial clients, so a linked number can be suspended or banned.
+  Dazzer Chat Bridge is not affiliated with, authorised or endorsed by WhatsApp
+  or Meta. It reads, and it never sends a message or marks one read.
+
+Only if they say yes: node "$BRIDGE/setup.js" accept-risk. The collector starts now and waits for it.
+AGAIN
+fi
 echo "==> Starting the collector in the background..."
 WA_HOME="$WA_HOME" WA_NODE="$NODE" bash "$BRIDGE/deploy.sh" || exit 1
 mkdir -p "$HOME/Library/LaunchAgents"

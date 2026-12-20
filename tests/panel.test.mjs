@@ -45,7 +45,7 @@ const chosen = () => JSON.parse(fs.readFileSync(path.join(home, 'whitelist.json'
 before(async () => {
   port = await freePort();
   fs.writeFileSync(path.join(home, 'whitelist.json'), JSON.stringify(CHOSEN));
-  fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [A]: { name: 'Deal room', ts: 1, group: true } }));
+  fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [A]: { name: 'Deal room', ts: 1, group: true }, [B]: { name: 'Noa Example', ts: 1, provisional: true } }));
   child = spawn('node', [path.join(BRIDGE, 'collector.js')], { env: { ...process.env, WA_HOME: home, WA_PORT: String(port), WA_WORKDAY_GATE: 'off', WA_QUIET_ALERTS: '1' }, stdio: 'ignore' });
   for (let i = 0; i < 200; i++) {
     try { await ask('GET', '/health'); return; } catch { await new Promise((r) => setTimeout(r, 100)); }
@@ -98,6 +98,7 @@ test('the owner opens the page with the secret from their own folder; the page a
   assert.equal(page.status, 200);
   assert.match(page.body, /Chats scanned into Dazzer/);
   assert.match(page.body, /Deal room/);
+  assert.match(page.body, /Noa Example \(their profile name, not yet confirmed\)/, 'a provisional name is shown as confirmed');
   assert.ok(!page.body.includes(token), 'the page carries the token');
   assert.ok(!cookie.includes(token), 'the browser stores the secret itself');
   const save = await ask('POST', '/save', { Origin: `http://localhost:${port}`, 'Content-Type': 'application/json', Cookie: cookie }, JSON.stringify([A, B]));

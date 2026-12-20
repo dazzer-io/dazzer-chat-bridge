@@ -12,9 +12,10 @@
 //   node sweep.js --mark <newest>     record that everything up to it was handled (the read's `newest`)
 //   node sweep.js --coverage          chosen chats that are active but saving nothing
 //   node sweep.js --gaps              day-off catch-up reports
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { HOME, AUTH_DIR, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, readConfig } from './wa-common.js';
+import { HOME, AUTH_DIR, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, LID_MAP_PATH, readConfig } from './wa-common.js';
 import { redactNumbers, isNumberish } from './redact.js';
 import { makeCanon } from './watch.js';
 
@@ -22,7 +23,7 @@ const WATERMARK_PATH = path.join(HOME, 'watermark.json');
 const arg = process.argv[2];
 
 let cache = {}; try { cache = JSON.parse(fs.readFileSync(CHATS_CACHE_PATH, 'utf8')); } catch {}
-const canon = makeCanon(AUTH_DIR);
+const canon = makeCanon(AUTH_DIR, LID_MAP_PATH);
 // Names by the chat's one id: WhatsApp often names a chat under its private id, while its
 // messages are stored under the phone id.
 const names = {};
@@ -44,14 +45,28 @@ try {
 // The cursor: when a record was written (`cap`, ms), or its message time for records written before `cap` existed.
 const at = (r) => (r.cap ? r.cap / 1000 : (r.ts || 0));
 
-const unnamed = new Map();
-function chatLabel(raw) {
+// Labels stay the same from one read to the next. A chat with no usable name gets three letters
+// from a hash of its id (never its digits). Chats sharing a name are numbered in the order of
+// their ids, across every chat known, not just the ones in this read.
+function baseLabel(raw) {
   const id = canon(raw);
   const name = (cache[raw] && cache[raw].name) || names[id];
   if (name && !isNumberish(name)) return redactNumbers(name);
-  if (!unnamed.has(id)) unnamed.set(id, `unnamed chat ${unnamed.size + 1}`);
-  return unnamed.get(id);
+  const h = crypto.createHash('sha256').update(String(id)).digest();
+  return `unnamed chat ${[0, 1, 2].map((i) => String.fromCharCode(65 + (h[i] % 26))).join('')}`;
 }
+const labels = new Map();
+{
+  const byLabel = new Map();
+  const ids = new Set([...Object.keys(cache).map((id) => canon(id)), ...rows.map((r) => canon(r.chat))]);
+  for (const id of [...ids].filter(Boolean).sort()) {
+    const base = baseLabel(id);
+    const n = (byLabel.get(base) || 0) + 1;
+    byLabel.set(base, n);
+    labels.set(id, n === 1 ? base : `${base} (${n})`);
+  }
+}
+function chatLabel(raw) { return labels.get(canon(raw)) || baseLabel(raw); }
 function senderLabel(from, chatId) {
   if (from === 'me') return 'me';
   if (from && !isNumberish(from)) return redactNumbers(from);
@@ -106,8 +121,12 @@ if (arg === '--coverage') {
       (now - s > WEEK ? old_unsaved : gaps).push(entry);
     }
   }
+  // A chat chosen by its private id with no known phone id: its messages that arrive under the
+  // phone id are kept once one message has carried both ids. Until then they may be missed.
+  const no_phone_link = wl.filter((id) => String(id).endsWith('@lid') && canon(id) === id)
+    .map((id) => ({ chat: chatLabel(id), note: 'chosen by its private id; messages under its phone id are kept once one arrives carrying both' }));
   const untranscribed = rows.filter(r => r.untranscribed).length;
-  console.log(JSON.stringify({ chosen_chats: wl.length, chats_with_text_seen: tracked, gaps, old_unsaved, untranscribed_voice_notes: untranscribed }, null, 2));
+  console.log(JSON.stringify({ chosen_chats: wl.length, chats_with_text_seen: tracked, gaps, old_unsaved, no_phone_link, untranscribed_voice_notes: untranscribed }, null, 2));
   process.exit(0);
 }
 
@@ -121,19 +140,31 @@ if (arg === '--since-last') {
 
 // A relink replays WhatsApp's history sync, and a backfill page can overlap what is
 // already captured: both write a message again, with a new write time. A message is
-// one chat, one send time, one text (a voice note: its id), so a repeat of one already
-// read before `since`, or already in this read, is dropped.
-const keyOf = (r) => (r.kind === 'voice' && r.mid ? `${canon(r.chat)}|v|${r.mid}` : `${canon(r.chat)}|${r.ts}|${r.text}`);
-const seen = new Set(rows.filter(r => at(r) <= since).map(keyOf));
+// one chat, one sender, one send time, one text, or one message id (a voice note's text can differ
+// between transcriptions, and records from before ids were kept have none). A repeat of one
+// already read before `since`, or already in this read, is dropped.
+const keysOf = (r) => {
+  const k = [];
+  if (r.mid) k.push(`${canon(r.chat)}|m|${r.mid}`);
+  if (r.kind !== 'voice' || !r.mid) k.push(`${canon(r.chat)}|${r.from}|${r.ts}|${r.text}`);
+  return k;
+};
+const seen = new Set(rows.filter(r => at(r) <= since).flatMap(keysOf));
 const fresh = rows.filter(r => {
   if (at(r) <= since) return false;
-  const k = keyOf(r);
-  if (seen.has(k)) return false;
-  seen.add(k); return true;
+  const k = keysOf(r);
+  if (k.some((x) => seen.has(x))) return false;
+  k.forEach((x) => seen.add(x)); return true;
 });
 const byChat = {};
 for (const r of fresh) (byChat[canon(r.chat)] ||= []).push(r);
-const family = new Set((readConfig().family || []).map(n => String(n).trim().toLowerCase()));
+// Family chats by chat, never by the label shown here (which hides numbers and differs between a
+// chat's ids): the ids recorded at setup, and every id the registry knows under a family name,
+// all brought to one id.
+const cfg = readConfig();
+const familyNames = new Set((cfg.family || []).map(n => String(n).trim().toLowerCase()));
+const family = new Set((cfg.familyIds || []).map((id) => canon(id)));
+for (const [id, v] of Object.entries(cache)) if (v && v.name && familyNames.has(String(v.name).trim().toLowerCase())) family.add(canon(id));
 const out = {
   since: new Date(since * 1000).toISOString(),
   // When the newest record read was written (a time, so no long digit run reaches the AI): pass it to --mark.
@@ -148,11 +179,9 @@ for (const [chat, msgs] of Object.entries(byChat)) {
   // Voice notes are written when their transcription finishes, so they land out
   // of order in the log. Sort so each chat reads as the conversation happened.
   msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  const name = chatLabel(chat);
   // Two chats can share a name ("Dana", or two numbers hidden alike): each keeps its own heading.
-  let label = name;
-  for (let n = 2; label in out.chats; n++) label = `${name} (${n})`;
-  if (family.has(name.toLowerCase()) && !out.hold_for_yes.includes(label)) out.hold_for_yes.push(label);
+  const label = chatLabel(chat);
+  if (family.has(canon(chat)) && !out.hold_for_yes.includes(label)) out.hold_for_yes.push(label);
   out.chats[label] = msgs.map(m => {
     const r = { at: m.at, from: senderLabel(m.from, chat), text: redactNumbers(m.text) };
     // A name or figure heard from speech is less reliable than one that was typed.
