@@ -15,9 +15,10 @@ updates:
     ignore:
       - dependency-name: "dazzer-io/.github"
 
-  # The bridge's libraries. Baileys comes from a pinned fork and is moved by hand only.
+  # The bridge's libraries. Baileys is moved by hand only: whether linking still works is proven
+  # only by linking a test number, which CI cannot do.
   - package-ecosystem: npm
-    directory: /plugins/dazzer-whatsapp/bridge
+    directory: /plugins/dazzer-chat-bridge/bridge
     schedule:
       interval: weekly
     cooldown:

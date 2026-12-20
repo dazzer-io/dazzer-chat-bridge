@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          v=$(jq -r .version plugins/dazzer-whatsapp/.claude-plugin/plugin.json)
+          v=$(jq -r .version plugins/dazzer-chat-bridge/.claude-plugin/plugin.json)
           if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "plugin.json holds no version of the shape 1.2.3: $v" >&2
             exit 1

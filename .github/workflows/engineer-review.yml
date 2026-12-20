@@ -1,0 +1,38 @@
+# @purpose: Asks the organisation's shared engineer review to read every pull request.
+#
+# The call is pinned to one commit of the shared workflow, the same commit every other shared pin
+# in .github/workflows names, and its job hands the review only the
+# three grants it uses: reading the code, setting a commit status and reading the pull request.
+# The workflow's own token grants nothing.
+
+name: Engineer review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # zizmor flags this trigger because it usually runs a pull request's code with this
+  # repository's token. The review it calls checks out only its own pinned script, never the
+  # pull request's code, and holds no secret.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  engineer-review:
+    # A comment or review re-runs the check only when it comes from an owner, member or collaborator,
+    # so an outside account cannot spend this workflow's status grant.
+    if: github.event_name == 'pull_request' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)
+    # One review run per pull request at a time; a newer event replaces the one in flight. Set on
+    # the job, not the workflow, so an outside comment (whose job is skipped) never joins the group
+    # and cannot cancel a real review.
+    concurrency:
+      group: engineer-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    uses: dazzer-io/.github/.github/workflows/engineer-review.yml@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: read

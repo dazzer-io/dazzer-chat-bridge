@@ -1,0 +1,33 @@
+{
+  "name": "dazzer-chat-bridge",
+  "version": "0.3.0",
+  "repository": "dazzer-io/dazzer-chat-bridge",
+  "tagline": "The business side of your WhatsApp chats, in Dazzer.",
+  "description": "Brings the business side of your WhatsApp chats into Dazzer. Links to your own number, reads only the chats you pick, transcribes voice notes on your Mac, and never sends a message.",
+  "listing": "The business side of your WhatsApp chats, in Dazzer. Reads only the chats you pick, transcribes voice notes on your Mac, never sends a message.",
+  "author": {
+    "name": "Dazzer",
+    "url": "https://dazzer.io"
+  },
+  "license": "MIT",
+  "keywords": [
+    "whatsapp",
+    "dazzer",
+    "memory",
+    "transcription"
+  ],
+  "skill": "/chat-bridge",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__[^ ]*[Dd][Aa][Zz][Zz][Ee][Rr][^ ]*__(remember|remember_many|track|hand_over|checkpoint|report_gap)|mcp__[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}__(remember|remember_many|track|hand_over|checkpoint|report_gap)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/no-numbers.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

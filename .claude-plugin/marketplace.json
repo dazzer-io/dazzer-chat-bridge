@@ -1,13 +1,13 @@
 {
-  "name": "dazzer-whatsapp",
+  "name": "dazzer-chat-bridge",
   "owner": {
     "name": "Dazzer",
     "url": "https://dazzer.io"
   },
   "plugins": [
     {
-      "name": "dazzer-whatsapp",
-      "source": "./plugins/dazzer-whatsapp",
+      "name": "dazzer-chat-bridge",
+      "source": "./plugins/dazzer-chat-bridge",
       "description": "The business side of your WhatsApp chats, in Dazzer. Reads only the chats you pick, transcribes voice notes on your Mac, never sends a message."
     }
   ],

@@ -1,9 +1,13 @@
 # @purpose: Runs every check on every proposed change, so a defect in code that runs on other
 # people's Macs cannot reach the branch people install from.
 #
-# The checks are plain Node scripts with no dependencies. The organisation's keyed leak check and
-# checklist need its key, which only repositories inside the organisation are handed; this
-# repository runs its own personal-data check instead (scripts/check-personal-data.mjs).
+# The leak check and the checklist's keyed mode run in the job Keyed reads, and Gates waits on it.
+# Both need the organisation's key their hash lists are made with, LEAK_CHECK_KEY, set as an
+# Actions and a Dependabot secret. Any code that runs in a job can read every secret that job was
+# handed, so the keyed job runs nothing but the checkout and two readers of the shared
+# dazzer-io/.github, each handed the key. Gates, where the libraries install and the tests run,
+# names no secret; it waits on keyed and always runs, and its first step fails unless keyed passed,
+# so the required check is never skipped and never green without the keyed reads.
 
 name: Gates
 
@@ -19,17 +23,58 @@ concurrency:
 permissions: {}
 
 jobs:
+  keyed:
+    name: Keyed reads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      checklist: ${{ steps.checklist.outputs.keyed-states }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Every ref, so the leak check reads the whole history it scans refs against.
+          fetch-depth: 0
+
+      - name: Leak check
+        uses: dazzer-io/.github/leak-check@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
+        with:
+          key: ${{ secrets.LEAK_CHECK_KEY }}
+          # This repository's own accepted findings: old commits from before the rename, named by
+          # commit, path as the check prints it, kind and one-way hash, never by the name itself.
+          known: .github/leak-known.json
+
+      - name: Checklist, keyed items
+        id: checklist
+        if: ${{ !cancelled() }}
+        uses: dazzer-io/.github/checklist@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
+        with:
+          mode: keyed
+          leak-check-key: ${{ secrets.LEAK_CHECK_KEY }}
+
   gates:
     name: Gates
+    needs: keyed
+    if: ${{ always() }}
     # GitHub's machine: a public repository's jobs never run on our own machines.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
+      - name: Fail unless the keyed reads passed
+        if: needs.keyed.result != 'success'
+        run: |
+          echo "::error title=Gates::the keyed reads (job keyed: the leak check and the checklist's keyed mode) did not pass"
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every ref, so the checklist below reads the whole history for personal data.
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -38,12 +83,13 @@ jobs:
 
       # The safety tests run the bridge's reader, which needs its libraries. Install scripts off.
       - name: Install the bridge's libraries
-        working-directory: plugins/dazzer-whatsapp/bridge
+        working-directory: plugins/dazzer-chat-bridge/bridge
         run: npm ci --omit=optional --ignore-scripts --no-audit --no-fund
 
-      # Every check and every test in tests/, and shellcheck on the shipped shell scripts.
+      # Every check and every test in tests/, each test file's reports written for the checklist,
+      # and shellcheck on the shipped shell scripts.
       - name: All checks
-        run: node scripts/baseline.mjs
+        run: node scripts/baseline.mjs --reports "$RUNNER_TEMP/test-reports/node"
 
       # Audits the workflows and dependabot.yml for the known ways a workflow is turned against
       # its repository. .github/zizmor.yml makes it refuse any action not pinned to a full commit.
@@ -61,7 +107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dazzer-io/.github
-          ref: 10e020929cd2787d43e92ba59143b9de9ce4d166
+          ref: 7b25f12c25cd84c11678a4437af9f30ce2876a4f
           path: .shared-lint
           persist-credentials: false
 
@@ -72,3 +118,15 @@ jobs:
           node .shared-lint/scripts/actionlint.mjs .github/workflows/*.yml || status=$?
           rm -rf .shared-lint
           exit "$status"
+
+      # Reads this repository against the organisation's public repository checklist, handed the
+      # folder the check script wrote its reports beneath, the keyed job's result and what its keyed
+      # mode read; .github/checklist-inventory.json says which files are tests and runtime files.
+      # A required item that fails refuses the change. Last, because it sets up its own Node.
+      - name: Checklist
+        if: ${{ !cancelled() }}
+        uses: dazzer-io/.github/checklist@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
+        with:
+          reports: ${{ runner.temp }}/test-reports
+          keyed-result: ${{ needs.keyed.result }}
+          keyed-states: ${{ needs.keyed.outputs.checklist }}
