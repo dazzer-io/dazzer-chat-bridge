@@ -102,7 +102,8 @@ export function alert(key, message, minGapMs = 60 * 60 * 1000) {
   _lastAlert.set(key, now);
   log(`ALERT: ${message}`);
   const note = `display notification ${JSON.stringify(message)} with title "Dazzer Chat Bridge"`;
-  execFile('/usr/bin/osascript', ['-e', note], { timeout: 10000 }, () => {});
+  // Tests set WA_QUIET_ALERTS so a run does not pop notifications on the developer's Mac.
+  if (!process.env.WA_QUIET_ALERTS) execFile('/usr/bin/osascript', ['-e', note], { timeout: 10000 }, () => {});
   const cmd = readConfig().alerts.command;
   if (Array.isArray(cmd) && cmd.length) {
     execFile(cmd[0], [...cmd.slice(1), message], { timeout: 20000 },

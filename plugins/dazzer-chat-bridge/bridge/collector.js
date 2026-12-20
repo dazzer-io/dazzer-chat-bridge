@@ -16,7 +16,7 @@ import fs from 'fs';
 import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch } from './wa-common.js';
 import { workdayVerdict, gateEnabled, dayKey, ensureIsraeliHolidays } from './workdays.js';
 import { queueTranscription, transcriberReady, fmtSecs } from './transcribe.js';
-import { localOnly, makeToken, tokenOk } from './panel.js';
+import { localOnly, makeToken, tokenOk, acceptLink, prove, NO_SECRET } from './panel.js';
 import { makeCanon, silentAlertDue, gapReport, backfillStep } from './watch.js';
 
 const wlPath = WHITELIST_PATH;
@@ -468,13 +468,19 @@ setInterval(gateTick, GATE_TICK_MS);
 
 // ---- HTTP: picker UI + real status ----
 const TOKEN = makeToken(HOME);
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const refused = localOnly(req, PORT);
   if (refused) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end(`refused: ${refused}`); }
+  if (acceptLink(req, res, TOKEN, PORT)) return;
+  if (req.url && req.url.startsWith('/whoami')) {
+    const n = new URL(req.url, 'http://x').searchParams.get('n') || '';
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end(prove(TOKEN, n));
+  }
   const st = readStatus();
   const changes = req.url === '/save' || (req.url && req.url.startsWith('/backfill'));
   if (changes && req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end('POST only'); }
-  if (changes && !tokenOk(req, TOKEN)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('refused: no token'); }
+  if (changes && !tokenOk(req, TOKEN, PORT)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('refused: no token'); }
   if (req.url && req.url.startsWith('/backfill')) {
     const days = Number(new URL(req.url,'http://x').searchParams.get('days') || 7);
     const wl = [...whitelistSet()];
@@ -516,9 +522,22 @@ http.createServer(async (req, res) => {
     });
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  // The chat list (names and ids) goes only to the owner: the port is shared by every Mac user.
+  if (!tokenOk(req, TOKEN, PORT)) { res.writeHead(401, { 'Content-Type': 'text/plain' }); return res.end(NO_SECRET); }
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(page());
-}).listen(PORT, '127.0.0.1', () => log(`control panel + status on http://localhost:${PORT}`));
+});
+// A taken port (another Mac user's collector, or any program) must not crash capture: say so, keep
+// capturing, and try again every minute.
+server.on('error', (e) => {
+  const why = e.code === 'EADDRINUSE' ? `port ${PORT} is in use by another program` : e.message;
+  log(`control page could not open: ${why}; capture goes on, trying again in a minute`);
+  writeStatus({ panel: e.code === 'EADDRINUSE' ? `port ${PORT} in use: the chat picker is down` : `down: ${e.message}` });
+  alert('panel-port', `The chat picker could not open: ${why}. Capture goes on.`);
+  setTimeout(() => server.listen(PORT, '127.0.0.1'), 60000);
+});
+server.on('listening', () => { writeStatus({ panel: 'ok' }); log(`control panel + status on http://localhost:${PORT}`); });
+server.listen(PORT, '127.0.0.1');
 
 function page() {
   const selected = loadWhitelist();
@@ -558,7 +577,6 @@ function page() {
 </div>
 <button id="save">Save</button>
 <script>
-const TOKEN = ${JSON.stringify(TOKEN)};
 const CHATS = ${JSON.stringify(data).replace(/</g, '\\u003c')};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const SEL = new Set(${JSON.stringify(selected).replace(/</g, '\\u003c')});
@@ -589,7 +607,7 @@ document.addEventListener('click', e=>{
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('win').addEventListener('change', render);
 document.getElementById('save').addEventListener('click', ()=>{
- fetch('/save',{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-Token':TOKEN},body:JSON.stringify([...SEL])})
+ fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([...SEL])})
   .then(()=>{ const b=document.getElementById('save'); b.textContent='Saved ✓'; setTimeout(()=>b.textContent='Save',1500); });
 });
 render();

@@ -10,13 +10,19 @@
 //     slashes or brackets between groups, in any country's grouping, landlines
 //     included; a word, a full stop or a comma right before or after it does not
 //     hide it (tel.054-..., phone0541...);
-//   - 10 to 15 digits written with nothing between them, or 9 starting with 0.
-// Not covered: digits in other scripts (Arabic-Indic, full-width), and a bare
-// 9-digit number that does not start with 0.
-// Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026, 12/05/2026),
-// year ranges (2025-2026), amounts grouped in thousands (1,500,000, 1.500.000,
-// 1 500 000), times, lists of figures with two or more lone digits (0 0 820 200),
-// and any figure under 7 digits.
+//   - 10 to 15 digits written with nothing between them, or 8 or 9 standing alone (the usual
+//     Spanish, Portuguese, Polish and Czech 9-digit mobile, the Danish and Norwegian 8-digit
+//     number): with a space, a bracket, a quote, the start or end of the text, or a full stop,
+//     comma, colon, semicolon, ! or ? beside it;
+//   - 9 digits dotted in three groups of three, unless the last group is 000.
+// Not covered: digits in other scripts (Arabic-Indic, full-width).
+// Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026, 12/05/2026,
+// 20261216, 16122026), year ranges (2025-2026), amounts grouped in thousands (1,500,000,
+// 1.500.000, 1 500 000), round amounts of 8 or 9 digits ending in 000, times,
+// lists of figures with two or more lone digits (0 0 820 200), any figure under 7 digits, and
+// 8 or 9 digits inside a longer token (a commit hash, an id followed by + or @) or starting 00.
+// So an 8 or 9 digit figure standing alone that is not a phone (an order number, say) is hidden
+// too: the safe side for something an AI and a shared memory will read.
 const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
 // A run that may be a number: an optional +, an optional opening bracket, then
 // digits with spaces, dashes, dots and brackets between them. It never starts
@@ -31,20 +37,37 @@ const DATE = [
   /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/,           // 2026-03-03
   /^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}$/,         // 16.12.2026, 03-03-26, 12/05/2026
 ];
+// 8 digits that read as a date, year first or last (YYYYMMDD or DDMMYYYY).
+function compactDate(s) {
+  if (s.length !== 8) return false;
+  const ok = (y, m, d) => /^(?:19|20)\d\d$/.test(y) && +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31;
+  return ok(s.slice(0, 4), s.slice(4, 6), s.slice(6)) || ok(s.slice(4), s.slice(2, 4), s.slice(0, 2));
+}
 const YEARS = /^(?:19|20)\d\d\s?-\s?(?:19|20)\d\d$/;  // 2025-2026
 const THOUSANDS = [
   /^\d{1,3}(?:[.,]\d{3})+$/,                   // 1.500.000
   /^\d{1,2}(?: \d{3})+$/,                      // 1 500 000 (a 3-digit first group reads as a phone)
 ];
 
-function isPhone(run) {
+// What may stand beside a bare 8 or 9 digit number for it to count as one.
+const ALONE_BEFORE = /^$|[\s(\[{"'“‘:,;]$/;
+const ALONE_AFTER = /^$|^[\s)\]}"'”’.,;:!?]/;
+
+function isPhone(run, before = '', after = '') {
   const s = run.trim();
   const digits = s.replace(/\D/g, '');
   if (digits.length < 7 || digits.length > 15) return false;
   if (s.startsWith('+')) return true;
-  // Unbroken: 10 or more digits, or 9 starting with 0 (a national number such as an Israeli landline).
-  if (/^\d+$/.test(s)) return digits.length >= 10 || (digits.length === 9 && s[0] === '0');
+  // Unbroken: 8 or more digits, except a compact date or a round 8 or 9 digit amount.
+  if (/^\d+$/.test(s)) {
+    if (digits.length >= 10) return true;
+    if (digits.length < 8 || s.startsWith('00')) return false;
+    if (!ALONE_BEFORE.test(before) || !ALONE_AFTER.test(after)) return false;
+    return !compactDate(s) && !/000$/.test(s);
+  }
   const bare = s.replace(/^\(|\)$/g, '');
+  // Three dotted groups of three is a Spanish mobile; ending in 000 it is an amount.
+  if (/^\d{3}\.\d{3}\.\d{3}$/.test(bare) && !/000$/.test(bare)) return true;
   if (DATE.some(rx => rx.test(bare)) || YEARS.test(bare) || THOUSANDS.some(rx => rx.test(bare))) return false;
   // Two or more lone digits among the groups reads as a list of figures (0 0 820 200), not a number.
   if (s.split(GROUPS).filter(g => g.length === 1).length >= 2) return false;
@@ -58,7 +81,7 @@ function phoneSpans(text) {
   for (const m of text.matchAll(RUN)) {
     let start = m.index, run = m[0];
     while (run) {
-      if (isPhone(run)) { spans.push([start, start + run.length]); break; }
+      if (isPhone(run, text.slice(Math.max(0, start - 1), start), text.slice(start + run.length, start + run.length + 1))) { spans.push([start, start + run.length]); break; }
       const gap = run.search(/\s+\S/);
       if (gap === -1) break;
       const skip = run.slice(gap).search(/\S/) + gap;

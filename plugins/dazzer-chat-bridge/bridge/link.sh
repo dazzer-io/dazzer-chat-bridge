@@ -134,11 +134,17 @@ launchctl bootstrap "gui/${UID_NUM}" "$PLIST" 2>/dev/null || launchctl load "$PL
 sleep 2
 
 echo
-if curl -s "http://localhost:${PORT}/health" | grep -q "^ok"; then
+# The port is shared by every user of this Mac: trust its answers only once it proves it holds this
+# user's secret, so another user's collector cannot read as "connected".
+if ! WA_HOME="$WA_HOME" WA_PORT="$PORT" "$NODE" "$BRIDGE/open-panel.js" --check >/dev/null 2>&1; then
+  echo "Linked. The collector is starting, but its chat picker is not up yet: port ${PORT} may be held by"
+  echo "another program or another Mac user. Check again in a minute with:"
+  echo "  WA_HOME=\"$WA_HOME\" WA_PORT=${PORT} node \"$BRIDGE/open-panel.js\" --check"
+elif curl -s "http://localhost:${PORT}/health" | grep -q "^ok"; then
   echo "Linked, and the collector is up and connected."
 else
   echo "Linked. Collector starting, status:"
   curl -s "http://localhost:${PORT}/status" 2>/dev/null || echo "   (starting...)"
 fi
 echo
-echo "Choose chats: http://localhost:${PORT}"
+echo "Choose chats: node \"$BRIDGE/open-panel.js\" (opens the picker in your browser)"

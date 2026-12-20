@@ -97,8 +97,10 @@ Never skip ahead to a later step.
    a notice that a background item was added: say it is this collector. macOS may
    also ask to allow notifications for Script Editor or osascript: that is how
    alerts reach them. Check `curl -s localhost:4599/status` shows `open`.
-7. **Pick chats.** The person opens `http://localhost:4599` in their browser (this
-   Mac only), adds chats, and clicks Save. Nothing is read until they do.
+7. **Pick chats.** Run `node "$BRIDGE/open-panel.js"`: it checks the collector on the
+   port is this Mac user's own, then opens the picker in their browser. The person adds
+   chats and clicks Save. Opening `http://localhost:4599` by hand shows only a refusal:
+   the picker answers only its owner, since every user of the Mac shares the port. Nothing is read until they do.
 8. **Family.** Ask which of the chosen chats are family or otherwise personal.
    For each, write the chat name as the picker shows it to `~/.dazzer/whatsapp/name.txt`
    with your own file-writing tool, then
@@ -179,7 +181,7 @@ without the person's yes.
 
 ## Settings
 
-- Chats: `http://localhost:4599` (this Mac only).
+- Chats: `node "$BRIDGE/open-panel.js"` (opens the picker for this Mac user only).
 - Working days: step 9 above. A change takes effect within a minute.
 - Family: `node "$BRIDGE/setup.js" family list`, `... family add --file <file>`,
   `... family remove --file <file>` (the file holds the chat name, as in step 8).

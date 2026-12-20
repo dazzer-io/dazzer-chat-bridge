@@ -65,7 +65,8 @@ Each promise is held by a test in [`tests/`](tests/), named after it.
 - **Numbers stay on your Mac.** Phone numbers in US, UK, European and Israeli formats, landlines
   included, written with spaces, dashes, dots or brackets, and WhatsApp chat ids, are removed before
   your AI reads anything, and a hook blocks any save to Dazzer that carries one (`numbers`,
-  `save-guard`). Dates, amounts and times are left alone.
+  `save-guard`). Dates, amounts and times are left alone; any other unbroken figure of 8 or more
+  digits is treated as a number and hidden.
 - **Voice notes stay on your Mac.** They are transcribed locally with whisper.cpp and the audio is
   deleted.
 - **Items from family wait for your yes.** Chats you mark as family, and contacts your Dazzer already

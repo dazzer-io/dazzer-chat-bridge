@@ -88,7 +88,8 @@ Linking works like WhatsApp Web. On your yes, `{{skill}}`:
 2. starts the background collector once the link succeeds. Only now does `localhost:4599/status`
    answer. The collector keeps running after Claude Code closes and after a restart. macOS may show
    that a background item was added, and may ask to allow notifications: that is how alerts reach you,
-3. asks you to pick chats at `http://localhost:4599` (open only on your Mac), and to click Save,
+3. opens the chat picker in your browser (only for you: other users of the Mac get a refusal), and
+   asks you to pick chats and click Save,
 4. asks which of those chats are family, so their items wait for your yes,
 5. asks which days you work, so capture can pause on days off,
 6. once a chosen chat has a message, reads it and saves the first business item to your Dazzer.

@@ -37,3 +37,11 @@ test('the link log hides the linked id the WhatsApp library writes when pairing 
   const link = fs.readFileSync(path.join(BRIDGE, 'link.js'), 'utf8');
   assert.match(link, /pino\([^\n]*numberHidingSink\(/, 'link.js does not write its WhatsApp log through the number-hiding sink');
 });
+
+test('the pairing code is not written to the log', () => {
+  const src = fs.readFileSync(path.join(BRIDGE, 'link.js'), 'utf8');
+  const body = src.slice(src.indexOf('async function showCode'), src.indexOf('\nfunction start('));
+  assert.ok(body.length > 50, 'showCode not found');
+  const lines = body.split('\n').filter((l) => /note\(|log\(/.test(l) && /\$\{code\}/.test(l));
+  assert.deepEqual(lines, [], 'a log line carries the pairing code');
+});

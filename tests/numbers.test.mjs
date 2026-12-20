@@ -30,6 +30,12 @@ export const PHONES = [
   ['Israel, landline', j('03-', '555-', '0123')],
   ['Israel, +972 landline', j('+972-3-', '555-', '0123')],
   ['Israel, mobile', j('054-', '555-', '0100')],
+  ['Spain, dotted 3-3-3', j('655.', '555.', '010')],
+  ['Spain, bare 9 digits', j('65555', '5010')],
+  ['Portugal, bare 9 digits', j('91555', '0100')],
+  ['Denmark, bare 8 digits', j('5555', '0100')],
+  ['Norway, bare 8 digits', j('7946', '0958')],
+  ['Denmark, pairs', j('55 ', '55 ', '01 00')],
 ];
 
 // Sentences that carry figures but no phone number. Each must come back unchanged.
@@ -41,6 +47,11 @@ export const NOT_PHONES = [
   'Record 302644 was saved, version 2.1, 1.6 GB.',
   'Revenue grew 12% from 2025-2026.',
   'Room 4, floor 12, building 3.',
+  'The fund is 100.000.000 EUR, and 250000000 in total.',
+  'Build 20261216 shipped on 16122026.',
+  'Pinned at commit 1b4550e929643b8b26a62303c6bd64814271a4f1, hash a90367106f93.',
+  'The bot mails as 41898282+bot from its own address.',
+  'Group code 00000001 is the test group.',
 ];
 
 for (const [name, phone, after = ''] of PHONES) {

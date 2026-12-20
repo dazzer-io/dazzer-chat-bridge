@@ -20,8 +20,16 @@ on:
 
 permissions: {}
 
+# One review run per pull request at a time; a newer event replaces the one in flight.
+concurrency:
+  group: engineer-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
 jobs:
   engineer-review:
+    # A comment or review re-runs the check only when it comes from an owner, member or collaborator,
+    # so an outside account cannot spend this workflow's status grant.
+    if: github.event_name == 'pull_request' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)
     uses: dazzer-io/.github/.github/workflows/engineer-review.yml@7b25f12c25cd84c11678a4437af9f30ce2876a4f # dazzer-io/.github main, 16 Dec 2026
     permissions:
       contents: read

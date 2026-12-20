@@ -8,7 +8,9 @@
 | `bridge/link.sh`, `bridge/link.js` | Links your number as a companion device, by QR code or a pairing code, then starts the collector. Refuses to run until your yes to the account risk is recorded (`setup.js accept-risk`). One client at a time: it stops the collector first, keeps the previous session aside, restores it if the link fails, and deletes it once the new link works. |
 | `bridge/deploy.sh` | Gives the collector its own copy of the code in `~/.dazzer/whatsapp/app`, so a plugin update cannot pull it out from under the running job, and a launcher that finds Node.js 20 or newer each time and notifies you if there is none. |
 | `bridge/collector.js` | Always on, under launchd as `io.dazzer.whatsapp`. Captures the chosen chats into `~/.dazzer/whatsapp/msgs.jsonl`, serves the chat picker and `/status` on `localhost:4599`. |
-| `bridge/panel.js` | Who may talk to `localhost:4599`: only requests naming this Mac as their host, from no web page or the page itself, and, to change anything, carrying the page's token. |
+| `bridge/panel.js` | Who may talk to `localhost:4599`: only requests naming this Mac as their host, from no web page or the page itself, and, for the chat list or any change, carrying the owner's secret. |
+| `bridge/open-panel.js` | Opens the chat picker for this Mac user, after the collector on the port proves it holds their secret. |
+| `bridge/link-page.js` | The live QR page while linking: opened only once this run serves it, readable only with this run's secret. |
 | `bridge/watch.js` | One id per chat, the alerts' timing, the day-off gap report and the backfill budget. |
 | `bridge/transcribe.js` | Turns voice notes into text with ffmpeg and whisper.cpp on your Mac. One at a time; the audio is deleted after each attempt. A note that cannot be transcribed is still logged as a placeholder, so it never vanishes. |
 | `bridge/sweep.js` | Prints what was captured since the last run, grouped by chat, with names and no numbers. `--coverage` lists chosen chats that look active but saved nothing. |
@@ -38,9 +40,14 @@
 the collector starts when the link succeeds.
 
 The page refuses any request that does not name this Mac as its host (which stops a DNS-rebinding
-page) or that comes from another website, and saving chosen chats or asking for history needs the
-token the page carries. The same token is in `~/.dazzer/whatsapp/panel-token`, readable only by you,
-for a script of your own.
+page) or that comes from another website. The port is shared by every user of the Mac, so the chat
+list, saving chosen chats and asking for history all need the owner's secret, a fresh token each run
+in `~/.dazzer/whatsapp/panel-token`, readable only by you. `bridge/open-panel.js` first asks the
+collector on the port to prove it holds that secret (an HMAC of a fresh nonce, at `/whoami`), then
+opens the picker with it; the browser keeps it as a cookie no script can read, and the page never
+contains it. A script of your own sends it as the `X-Bridge-Token` header. While linking, the QR page
+works the same way with a secret of its own, and opens in the browser only when this run is serving
+it; on a taken port the code is shown in the terminal instead.
 
 ## What stays on your Mac
 

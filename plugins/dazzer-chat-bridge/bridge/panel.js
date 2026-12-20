@@ -5,8 +5,12 @@
 //     which a rebinding page cannot, since it names its own domain;
 //   - come from no web page, or from this page itself (Origin), and never from
 //     another site (Sec-Fetch-Site);
-//   - and, to change anything (save the chosen chats, request history), carry
-//     this run's token, which only this page and this Mac's own user can read.
+//   - and carry the owner's secret. The port is shared by every user of this Mac, so a request
+//     without the secret gets neither the chat list nor any change. The secret is this run's token,
+//     kept in the data folder (only this Mac user can read it). The owner's browser gets it once,
+//     from a link that open-panel.js builds after checking the port is really this user's
+//     collector, and then holds it as a cookie no script can read. The page never contains it.
+//     A local script sends it as the X-Bridge-Token header.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -33,8 +37,47 @@ export function makeToken(home) {
   return token;
 }
 
-export function tokenOk(req, token) {
-  const given = Buffer.from(String(req.headers['x-bridge-token'] || ''));
-  const want = Buffer.from(token);
-  return given.length === want.length && crypto.timingSafeEqual(given, want);
+const same = (a, b) => {
+  const x = Buffer.from(String(a || '')), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+const cookieName = (port) => `wa_panel_${port}`;
+function cookieValue(req, port) {
+  const want = cookieName(port) + '=';
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const p = part.trim();
+    if (p.startsWith(want)) return p.slice(want.length);
+  }
+  return '';
 }
+
+// True when the request carries the owner's secret, as the header a script sends or the cookie the
+// owner's browser holds.
+export function tokenOk(req, token, port) {
+  if (same(req.headers['x-bridge-token'], token)) return true;
+  return port !== undefined && same(cookieValue(req, port), token);
+}
+
+// The owner's link: GET /?t=<secret>. Answers with the cookie and a redirect to the plain page, so
+// the secret leaves the address bar. Returns true when it answered.
+export function acceptLink(req, res, token, port) {
+  const url = new URL(req.url, 'http://x');
+  if (req.method !== 'GET' || url.pathname !== '/' || !url.searchParams.has('t')) return false;
+  if (!same(url.searchParams.get('t'), token)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('refused: wrong secret');
+    return true;
+  }
+  res.writeHead(303, { Location: '/', 'Set-Cookie': `${cookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'Cache-Control': 'no-store' });
+  res.end();
+  return true;
+}
+
+// Proof that this server holds the owner's secret, without sending it: HMAC of a fresh nonce.
+// open-panel.js and link.sh check it before trusting whatever answers on the port.
+export function prove(token, nonce) {
+  return crypto.createHmac('sha256', token).update(String(nonce)).digest('hex');
+}
+
+export const NO_SECRET = 'This page belongs to the Mac user who runs this collector.\n'
+  + 'Open it with: node <plugin>/bridge/open-panel.js\n';

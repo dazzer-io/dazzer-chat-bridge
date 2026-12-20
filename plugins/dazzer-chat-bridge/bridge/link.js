@@ -25,7 +25,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import qrcodeTerminal from 'qrcode-terminal';
 import { HOME, AUTH_DIR, PORT, log, writeStatus, claimOwner } from './wa-common.js';
-import { localOnly } from './panel.js';
+import { startQrPage } from './link-page.js';
 import { numberHidingSink } from './redact.js';
 
 const USE_CODE = process.argv.includes('--code');
@@ -58,7 +58,6 @@ let qrCount = 0;
 let currentQR = null;
 let qrImg = null;
 let lastCode = null;
-let pageOpened = false;
 
 async function finishOk() {
   if (done) return; done = true;
@@ -108,21 +107,14 @@ function pageMessage() {
   if (phase === 'waiting' && qrImg) return 'Scan with your phone. The code refreshes by itself.';
   return 'Waiting for WhatsApp...';
 }
-if (!USE_CODE) {
-  const server = http.createServer((req, res) => {
-    // The QR links a device to whoever scans it: only this Mac's own page may read it.
-    const refused = localOnly(req, PORT);
-    if (refused) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end(`refused: ${refused}`); }
-    if (req.url === '/qr') {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      return res.end(JSON.stringify({ img: phase === 'waiting' ? qrImg : null, phase, message: pageMessage() }));
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(PAGE);
-  });
-  server.on('error', (e) => note(`QR page unavailable (${e.message}); use the terminal QR`));
-  server.listen(PORT, '127.0.0.1');
-}
+// Opened only once this run's own page is listening; on a taken port the terminal code is the way.
+const qrPage = USE_CODE ? null : startQrPage({
+  port: PORT,
+  html: PAGE,
+  render: () => ({ img: phase === 'waiting' ? qrImg : null, phase, message: pageMessage() }),
+  open: (url) => { if (!TEST) execFile('open', [url], () => {}); },
+  say: (msg) => { note(msg); if (!TEST) console.log(`\n${msg}\n`); },
+});
 
 async function showQR(qr) {
   if (qr === currentQR) return;
@@ -134,9 +126,10 @@ async function showQR(qr) {
   if (TEST) return;
   console.clear();
   console.log(`\nScan in WhatsApp: Settings, Linked Devices, Link a Device.`);
-  console.log(`A page with the same live code is open at http://localhost:${PORT}\n`);
+  console.log(qrPage?.serving
+    ? `A page with the same live code is open in your browser (http://localhost:${PORT}).\n`
+    : `The linking page could not open (port ${PORT} is in use). Scan the code below.\n`);
   qrcodeTerminal.generate(qr, { small: true });
-  if (!pageOpened) { pageOpened = true; execFile('open', [`http://localhost:${PORT}`], () => {}); }
 }
 
 async function showCode(sock) {
@@ -151,7 +144,7 @@ async function showCode(sock) {
       : '  On your phone: WhatsApp, Settings, Linked Devices,\n  Link a Device, "Link with phone number instead":');
     console.log('\n        ' + String(code).replace(/(.{4})(.{4})/, '$1-$2') + '\n');
     console.log('='.repeat(52) + '\n');
-    note(`PAIRCODE issued (${code}) socket #${sockets}`);
+    note(`PAIRCODE issued (code not logged) socket #${sockets}`);
   } catch (e) { note(`requestPairingCode error: ${e.message}`); }
 }
 

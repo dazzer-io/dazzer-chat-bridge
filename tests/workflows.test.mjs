@@ -22,3 +22,11 @@ for (const f of files) {
     assert.doesNotMatch(text, /pull_request_target|workflow_run|secrets:\s*inherit/);
   });
 }
+
+test('the engineer review runs only for owners, members and collaborators, one run at a time per pull request', () => {
+  const wf = readFileSync(new URL('engineer-review.yml', dir), 'utf8');
+  assert.match(wf, /^concurrency:/m, 'no concurrency group');
+  const cond = (wf.match(/^\s+if: (.+)$/m) || [])[1] || '';
+  for (const role of ['OWNER', 'MEMBER', 'COLLABORATOR']) assert.ok(cond.includes(role), `the review does not limit itself to ${role}: ${cond}`);
+  assert.match(cond, /author_association/);
+});
