@@ -16,7 +16,7 @@ import fs from 'fs';
 import { HOME, AUTH_DIR, PORT, WHITELIST_PATH, CHATS_CACHE_PATH, MSGS_PATH, GAP_REPORTS_PATH, quietLogger, log, readStatus, writeStatus, alert, pruneAuth, ownerMismatch, stampOwner, consentGiven, LID_MAP_PATH } from './wa-common.js';
 import { workdayVerdict, gateEnabled, dayKey, ensureIsraeliHolidays } from './workdays.js';
 import { queueTranscription, transcriberReady, fmtSecs } from './transcribe.js';
-import { localOnly, makeToken, tokenOk, acceptLink, prove, NO_SECRET } from './panel.js';
+import { localOnly, makeToken, tokenOk, acceptLink, prove, NO_SECRET, parseUrl } from './panel.js';
 import { makeCanon, silentAlertDue, gapReport, backfillStep, isChosen, nameFromMessage } from './watch.js';
 
 const wlPath = WHITELIST_PATH;
@@ -488,21 +488,30 @@ setInterval(gateTick, GATE_TICK_MS);
 
 // ---- HTTP: picker UI + real status ----
 const TOKEN = makeToken(HOME);
-const server = http.createServer(async (req, res) => {
+// A malformed request (one for `//` cannot be parsed) or any other error answers 400; it must
+// never end the process, since anyone on the Mac can reach the port.
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    log(`control page: request failed: ${e.message}`);
+    try { if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('bad request'); } catch {}
+  });
+});
+async function handle(req, res) {
+  if (!parseUrl(req)) { res.writeHead(400, { 'Content-Type': 'text/plain' }); return res.end('bad request'); }
   const refused = localOnly(req, PORT);
   if (refused) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end(`refused: ${refused}`); }
   if (acceptLink(req, res, TOKEN, PORT)) return;
   if (req.url && req.url.startsWith('/whoami')) {
-    const n = new URL(req.url, 'http://x').searchParams.get('n') || '';
+    const n = parseUrl(req).searchParams.get('n') || '';
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
     return res.end(prove(TOKEN, n));
   }
   const st = readStatus();
   const changes = req.url === '/save' || (req.url && req.url.startsWith('/backfill'));
   if (changes && req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end('POST only'); }
-  if (changes && !tokenOk(req, TOKEN, PORT)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('refused: no token'); }
+  if (changes && !tokenOk(req, TOKEN)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('refused: no token'); }
   if (req.url && req.url.startsWith('/backfill')) {
-    const days = Number(new URL(req.url,'http://x').searchParams.get('days') || 7);
+    const days = Number(parseUrl(req).searchParams.get('days') || 7);
     const wl = [...whitelistSet()];
     let requested = 0; const noAnchor = [];
     for (const id of wl) {
@@ -543,10 +552,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   // The chat list (names and ids) goes only to the owner: the port is shared by every Mac user.
-  if (!tokenOk(req, TOKEN, PORT)) { res.writeHead(401, { 'Content-Type': 'text/plain' }); return res.end(NO_SECRET); }
+  if (!tokenOk(req, TOKEN)) { res.writeHead(401, { 'Content-Type': 'text/plain' }); return res.end(NO_SECRET); }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(page());
-});
+  res.end(page(req.bridgeSession || ''));
+}
 // A taken port (another Mac user's collector, or any program) must not crash capture: say so, keep
 // capturing, and try again every minute.
 server.on('error', (e) => {
@@ -559,7 +568,7 @@ server.on('error', (e) => {
 server.on('listening', () => { writeStatus({ panel: 'ok' }); log(`control panel + status on http://localhost:${PORT}`); });
 server.listen(PORT, '127.0.0.1');
 
-function page() {
+function page(sid) {
   const selected = loadWhitelist();
   const data = [...chats.entries()].map(([id, v]) => ({ id, name: String(v.name) + (v.provisional ? ' (their profile name, not yet confirmed)' : ''), ts: v.ts || 0, group: !!v.group }));
   return `<!doctype html><meta charset="utf-8"><title>WhatsApp chats</title>
@@ -597,6 +606,8 @@ function page() {
 </div>
 <button id="save">Save</button>
 <script>
+const SID = ${JSON.stringify(sid)};
+history.replaceState(null, '', '/');
 const CHATS = ${JSON.stringify(data).replace(/</g, '\\u003c')};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const SEL = new Set(${JSON.stringify(selected).replace(/</g, '\\u003c')});
@@ -613,7 +624,7 @@ function render(){
  const avail=pool.sort((a,b)=>b.ts-a.ts).slice(0,400);
  document.getElementById('avail').innerHTML = avail.length? avail.map(c=>
    '<div class="row"><span class="nm">'+esc(c.name)+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<span class="when">'+ago(c.ts)+'</span><button class="mini" data-add="'+esc(c.id)+'">Add</button></div>'
- ).join('') : '<div class="empty">No matches</div>';
+ ).join('') : '<div class="empty">'+(!q && win && CHATS.some(c=>!SEL.has(c.id)) ? 'No chat was active in that window. Choose "All" above to see every chat.' : 'No matches')+'</div>';
  const sel=[...SEL].map(id=>byId[id]).filter(Boolean).sort((a,b)=>b.ts-a.ts);
  document.getElementById('sel').innerHTML = sel.length? sel.map(c=>
    '<div class="row"><span class="nm">'+esc(c.name)+'</span>'+(c.group?'<span class="kind">group</span>':'')+'<button class="mini rm" data-rm="'+esc(c.id)+'">Remove</button></div>'
@@ -627,8 +638,10 @@ document.addEventListener('click', e=>{
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('win').addEventListener('change', render);
 document.getElementById('save').addEventListener('click', ()=>{
- fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([...SEL])})
-  .then(()=>{ const b=document.getElementById('save'); b.textContent='Saved ✓'; setTimeout(()=>b.textContent='Save',1500); });
+ const b=document.getElementById('save');
+ fetch('/save',{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-Session':SID},body:JSON.stringify([...SEL])})
+  .then((r)=>{ if(!r.ok) throw new Error(r.status); b.textContent='Saved ✓'; setTimeout(()=>b.textContent='Save',1500); })
+  .catch(()=>{ b.textContent='Not saved'; alert('Not saved: this page is out of date (the collector restarted or 12 hours passed). Open it again with: node open-panel.js'); });
 });
 render();
 </script>`;

@@ -44,11 +44,16 @@ fi
 if [ "$CUSTOM_MODEL" = 0 ] && [ ! -s "$MODEL" ]; then
   echo "==> Downloading the speech model (about 1.6 GB, once)..."
   mkdir -p "$(dirname "$MODEL")"
-  if curl -fL --progress-bar -o "$MODEL.part" "$MODEL_URL" && [ "$(sha "$MODEL.part")" = "$MODEL_SHA256" ]; then
+  # -C - picks up where a cut-off download stopped, so running install.sh again continues it.
+  if ! curl -fL -C - --progress-bar -o "$MODEL.part" "$MODEL_URL"; then
+    echo "    The download stopped before the end. Run install.sh again to continue it."
+    ok=0
+  elif [ "$(sha "$MODEL.part")" = "$MODEL_SHA256" ]; then
     mv "$MODEL.part" "$MODEL"
   else
-    echo "    The download failed or did not match its checksum, so it was not kept."
-    rm -f "$MODEL.part"; ok=0
+    echo "    The download did not match its checksum, so it was not kept."
+    rm -f "$MODEL.part"
+    ok=0
   fi
 fi
 rm -f "$MODEL.mismatch"

@@ -62,6 +62,8 @@ function isPhone(run, before = '', after = '') {
   if (/^\d+$/.test(s)) {
     if (digits.length >= 10) return true;
     if (digits.length < 8 || s.startsWith('00')) return false;
+    // Nine digits from a single 0 is a local number with its trunk 0 (an Israeli landline), glued or not.
+    if (digits.length === 9 && s[0] === '0') return true;
     if (!ALONE_BEFORE.test(before) || !ALONE_AFTER.test(after)) return false;
     return !compactDate(s) && !/000$/.test(s);
   }

@@ -11,7 +11,7 @@ import http from 'http';
 import path from 'path';
 import { execFile } from 'child_process';
 import { HOME, PORT } from './wa-common.js';
-import { prove } from './panel.js';
+import { prove, oneTimeLink } from './panel.js';
 
 const check = process.argv.includes('--check');
 let token = '';
@@ -27,13 +27,15 @@ const answer = await new Promise((resolve) => {
   req.on('timeout', () => { req.destroy(); resolve(null); });
 });
 if (answer === null) { console.error(`Nothing answers on port ${PORT}: the collector is not running.`); process.exit(1); }
-const ok = answer.length === 64 && crypto.timingSafeEqual(Buffer.from(answer), Buffer.from(prove(token, nonce)));
+const got = Buffer.from(answer), want = Buffer.from(prove(token, nonce));
+const ok = got.length === want.length && crypto.timingSafeEqual(got, want);
 if (!ok) {
   console.error(`Port ${PORT} is held by another program or another Mac user's collector, not yours. Nothing was opened.`);
-  process.exit(1);
+  console.error('If another person on this Mac runs the bridge too, give yours its own port: set WA_PORT (for example 4600) and link again.');
+  process.exit(3);
 }
 if (check) { console.log(`Port ${PORT} is your collector.`); process.exit(0); }
-execFile('open', [`http://localhost:${PORT}/?t=${token}`], (e) => {
+execFile('open', [`http://localhost:${PORT}/?${oneTimeLink(token)}`], (e) => {
   if (e) { console.error(`Could not open the browser: ${e.message}`); process.exit(1); }
   console.log(`The chat picker is open in your browser (http://localhost:${PORT}).`);
 });

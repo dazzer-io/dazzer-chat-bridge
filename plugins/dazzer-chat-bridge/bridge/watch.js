@@ -45,7 +45,8 @@ export function makeCanon(authDir, learnedPath) {
     known.set(lid, phone);
     const map = loadLearned();
     map[lid] = phone;
-    if (learnedPath) { try { fs.writeFileSync(learnedPath, JSON.stringify(map), { mode: 0o600 }); } catch {} }
+    // Written whole, then renamed into place: the sweep reads this file from another process.
+    if (learnedPath) { try { const tmp = `${learnedPath}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(map), { mode: 0o600 }); fs.renameSync(tmp, learnedPath); } catch {} }
     return true;
   };
   return canon;

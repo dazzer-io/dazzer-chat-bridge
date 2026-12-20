@@ -17,13 +17,15 @@ What reaches whom, said plainly so you can say it to the person:
 - **Dazzer gets only what you save:** business items, people named, no numbers.
 
 Set `BRIDGE` to this plugin's `bridge` folder: `BRIDGE="${CLAUDE_PLUGIN_ROOT}/bridge"`.
-If that variable is empty, it is the `bridge` folder two levels above this file.
+If that variable is empty, it is `<skill folder>/../../bridge`: the `bridge` folder at the plugin's root.
 Run every command below with it.
 
 ## Every run, first
 
-If `$BRIDGE/node_modules` is missing, the plugin was just installed or updated
-into a new folder: run `bash "$BRIDGE/install.sh"` before anything else. It
+If `$BRIDGE/node_modules` is missing and this is not a first run (below), the plugin
+was updated into a new folder: run `bash "$BRIDGE/install.sh"` before anything else,
+with a 10-minute timeout. On a first run, do not run it here: step 3 runs it, after
+the person has been told what it installs. It
 installs the bridge's libraries and, when a collector already runs, hands it the
 new code and restarts it. Every command below needs those libraries.
 
@@ -55,7 +57,10 @@ Never skip ahead to a later step.
    about 1.6 GB once; capture runs only while this Mac is on, awake and logged in;
    and linking needs their phone in hand.
 3. **Install.** `bash "$BRIDGE/install.sh"`. It installs, downloads and checks the
-   model. It links nothing and starts nothing.
+   model. It links nothing and starts nothing. With Homebrew and the download it can
+   take 10 minutes or more, longer than a command's usual 2-minute limit: run it in the
+   background, or with a 10-minute timeout. If it is cut off, run it again: the
+   download continues where it stopped.
 4. **Warn, and wait for a yes.** Before anything touches their account, tell
    them, in these words or close to them:
 
@@ -86,7 +91,11 @@ Never skip ahead to a later step.
    `bash "$BRIDGE/link.sh" --code <their number>`, written country code first,
    digits only (no +, spaces or dashes); they enter the code under Link a Device,
    "Link with phone number instead". The number then passes through this
-   conversation, so prefer the QR code when the person can scan. Linking takes
+   conversation, so prefer the QR code when the person can scan. With `--code`, run
+   `link.sh` in the background and read its output as it comes: relay the code to the
+   person at once, and relay any `NEW CODE` that replaces it, since each lasts about a
+   minute. Do the same when the linking page could not open and the QR code is shown
+   only in the terminal. Linking takes
    up to 6 minutes before it gives up, longer than a command's usual 2-minute
    limit: run `link.sh` with a 10-minute timeout, or in the background and check
    `curl -s localhost:4599/status` until it says `open`. If it is cut off, run it
@@ -96,25 +105,34 @@ Never skip ahead to a later step.
    it keeps running after Claude Code closes and after a restart. macOS may show
    a notice that a background item was added: say it is this collector. macOS may
    also ask to allow notifications for Script Editor or osascript: that is how
-   alerts reach them. Check `curl -s localhost:4599/status` shows `open`.
+   alerts reach them. Check `node "$BRIDGE/open-panel.js" --check` says the port is
+   their collector (another Mac user's collector can answer on the same port), then
+   `curl -s localhost:4599/status` shows `open`.
 7. **Pick chats.** Run `node "$BRIDGE/open-panel.js"`: it checks the collector on the
    port is this Mac user's own, then opens the picker in their browser. The person adds
    chats and clicks Save. Opening `http://localhost:4599` by hand shows only a refusal:
    the picker answers only its owner, since every user of the Mac shares the port. Nothing is read until they do.
+   Then confirm what was saved with `node "$BRIDGE/sweep.js" --coverage`: `chosen_chats`
+   lists the chosen chats by name. If the picker shows no chats, wait a minute for
+   WhatsApp to send the chat list, choose "All" in it, and open it again.
 8. **Family.** Ask which of the chosen chats are family or otherwise personal.
    For each, write the chat name as the picker shows it to `~/.dazzer/whatsapp/name.txt`
    with your own file-writing tool, then
    `node "$BRIDGE/setup.js" family add --file ~/.dazzer/whatsapp/name.txt`. Never put a
    chat name on the command line: other people set it and it can hold shell code.
    Items from those chats always wait for their yes. The chat is recorded by its id, so
-   a rename, or the same person seen under another name, keeps the hold.
+   a rename, or the same person seen under another name, keeps the hold. The command
+   prints how many chats the name matched; a name that matches none is refused. Then
+   ask for the name exactly as the picker shows it.
 9. **Working days.** Ask whether capture should pause on days off, and which days
    they work: `node "$BRIDGE/setup.js" workdays every-day`, or
    `... weekly mon,tue,wed,thu,fri`, or `... israel` (Sunday to Thursday, minus
-   Israeli public holidays; it fetches the holiday list from hebcal.com once a
+   Israeli office-closed days; it fetches the holiday list from hebcal.com once a
    year). Confirm with `node "$BRIDGE/setup.js" show`.
-10. **First save.** Once a chosen chat has a message, run "Extract business
-    items" below and show the person the first item you saved to Dazzer.
+10. **First save.** Capture starts at Save: only messages that arrive after it are
+    kept, so the first item needs a new message in a chosen chat. Tell the person so.
+    Once one has come in, run "Extract business items" below and show them the first
+    item you saved to Dazzer.
 
 ## Status
 
@@ -129,7 +147,8 @@ Never skip ahead to a later step.
 | `unlinked`, `loggedout` | Not linked, or WhatsApp ended the link | Link again (step 5) |
 | `owner-mismatch` | This folder belongs to another number | Link again; the old chats are moved aside |
 | `needs-consent` | A different number was linked; its yes to the account risk is missing | Show the risk warning (step 4) and, only on a yes, run `node "$BRIDGE/setup.js" accept-risk`; capture starts within a minute |
-| `linking` | A link is in progress | Wait for it |
+| `linking` | A link is in progress (the linking page answers this) | Wait for it |
+| `stopped` | Linked, and the collector has not started yet | Check again in a minute; if it stays, run `bash "$BRIDGE/install.sh"` |
 
 No answer at all means the collector is not running. First check whether the
 person paused it: `launchctl print-disabled gui/$(id -u) | grep io.dazzer.whatsapp`
@@ -200,9 +219,11 @@ without the person's yes.
 
 ## Logs and trouble
 
-All in `~/.dazzer/whatsapp`: `collector.log` (the collector's own log),
-`launchd.out.log` (what the background job printed, including a start failure),
-`link-debug.log` (the last link attempt). A voice note that could not be
+Read them with `node "$BRIDGE/setup.js" logs` (the last 80 lines of each, numbers
+removed); never open the files directly, since a crash trace is written as it came.
+They are `collector.log` (the collector's own log), `launchd.out.log` (what the
+background job printed, including a start failure) and `link-debug.log` (the last
+link attempt), all in `~/.dazzer/whatsapp`. A voice note that could not be
 transcribed is still captured as a placeholder; `install.sh` says whether voice
 notes are ready.
 

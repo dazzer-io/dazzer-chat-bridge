@@ -94,8 +94,9 @@ img{width:300px;height:300px}ol{text-align:left;line-height:1.7;padding-left:20p
 <div class="c"><h2>Link WhatsApp to Dazzer</h2>
 <ol><li>On your phone: WhatsApp, Settings, Linked Devices</li><li>Tap <b>Link a Device</b></li><li>Scan the code below</li></ol>
 <img id="q" alt="" style="visibility:hidden"><div id="s">Waiting for WhatsApp...</div></div>
-<script>async function t(){const q=document.getElementById('q'),s=document.getElementById('s');
-try{const j=await (await fetch('/qr',{cache:'no-store'})).json();
+<script>const SID='__SESSION__';history.replaceState(null,'','/');
+async function t(){const q=document.getElementById('q'),s=document.getElementById('s');
+try{const j=await (await fetch('/qr',{cache:'no-store',headers:{'X-Bridge-Session':SID}})).json();
 if(j.img){if(q.src!==j.img)q.src=j.img;q.style.visibility='visible'}else q.style.visibility='hidden';s.textContent=j.message}
 catch(e){q.style.visibility='hidden';s.textContent='The linker has stopped. Check the Terminal window.'}}
 setInterval(t,1500);t()</script>`;

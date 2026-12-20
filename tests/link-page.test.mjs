@@ -43,20 +43,22 @@ test('a free port opens the browser on this run\'s own page, which answers only 
   const { startQrPage } = await import(path.join(BRIDGE, 'link-page.js'));
   const port = await freePort();
   const opened = [];
-  const page = startQrPage({ port, render: () => ({ img: 'data:x', message: 'scan' }), open: (u) => opened.push(u), say: () => {} });
+  const page = startQrPage({ port, render: () => ({ img: 'data:x', message: 'scan' }), open: (u) => opened.push(u), say: () => {}, html: "<script>const SID='__SESSION__'</script>" });
   await page.ready;
   try {
     assert.equal(page.serving, true);
     assert.equal(opened.length, 1);
-    const secret = new URL(opened[0]).searchParams.get('t');
-    assert.ok(secret && secret.length >= 32, 'the page opened carries no per-run secret');
+    const link = new URL(opened[0]);
+    assert.ok(link.searchParams.get('o'), 'the page opened carries no one-time code');
     const bare = await get(port, '/qr');
     assert.notEqual(bare.status, 200, 'the live code was served with no secret');
     assert.doesNotMatch(bare.body, /data:x/);
-    const open = await get(port, `/?t=${secret}`);
-    assert.equal(open.status, 303);
-    const cookie = String(open.headers['set-cookie']).split(';')[0];
-    const qr = await get(port, '/qr', { Cookie: cookie });
+    const open = await get(port, link.pathname + link.search);
+    assert.equal(open.status, 200);
+    assert.equal(open.headers['set-cookie'], undefined);
+    const sid = (open.body.match(/SID='([0-9a-f]{48})'/) || [])[1];
+    assert.ok(sid, 'the linking page carries no session id');
+    const qr = await get(port, '/qr', { 'X-Bridge-Session': sid });
     assert.equal(qr.status, 200);
     assert.match(qr.body, /data:x/);
   } finally { page.close(); }

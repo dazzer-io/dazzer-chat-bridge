@@ -26,7 +26,9 @@ if (cmd === 'add') {
   const items = read();
   const id = String((items.reduce((m, i) => Math.max(m, Number(i.id) || 0), 0)) + 1);
   // Numbers are removed at every depth, in keys too.
+  // A number held as a JSON number (not text) is checked the same way: a phone number can arrive so.
   const scrub = (v) => typeof v === 'string' ? redactNumbers(v)
+    : typeof v === 'number' ? (redactNumbers(String(v)) === String(v) ? v : redactNumbers(String(v)))
     : Array.isArray(v) ? v.map(scrub)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [redactNumbers(k), scrub(x)]))
     : v;

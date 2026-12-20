@@ -14,6 +14,7 @@ import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import pino from 'pino';
+import { redactNumbers } from './redact.js';
 
 export const HOME = process.env.WA_HOME || path.join(os.homedir(), '.dazzer', 'whatsapp');
 fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
@@ -75,6 +76,8 @@ export function log(line) {
   // One entry per line: text from the network (an error message, a chat name) cannot start a fake
   // entry or carry terminal control codes into the log.
   line = String(line).replace(/[\u0000-\u001f\u007f]+/g, ' ');
+  // Numbers and chat ids never reach the log: an AI reads it when something goes wrong.
+  line = redactNumbers(line);
   try {
     let size = 0;
     try { size = fs.statSync(LOG_PATH).size; } catch {}

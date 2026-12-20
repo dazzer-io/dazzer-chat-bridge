@@ -24,10 +24,11 @@ test('accept-risk records the yes, readable only by its owner', () => {
 });
 
 test('family add, remove and list', () => {
+  fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [['parents', 'g.us'].join('@')]: { name: 'Mom and Dad', group: true }, [['cousins', 'g.us'].join('@')]: { name: 'Cousins', group: true } }));
   setup('family', 'add', 'Mom and Dad');
   setup('family', 'add', 'Cousins');
   setup('family', 'remove', 'Cousins');
-  assert.deepEqual(JSON.parse(setup('family', 'list').stdout), { family: ['Mom and Dad'] });
+  assert.deepEqual(JSON.parse(setup('family', 'list').stdout), { family: ['Mom and Dad'], chats: 1 });
   assert.equal(setup('family', 'add').status, 2);
 });
 
@@ -35,6 +36,7 @@ test('a family name with quotes, & and shell code goes in through a file, unchan
   const name = "Mom & Dad's \"$(touch pwned)\"";
   const file = path.join(home, 'name.txt');
   fs.writeFileSync(file, name);
+  fs.writeFileSync(path.join(home, 'chats-cache.json'), JSON.stringify({ [['parents', 'g.us'].join('@')]: { name: 'Mom and Dad', group: true }, [['odd', 'g.us'].join('@')]: { name, group: true } }));
   assert.equal(setup('family', 'add', '--file', file).status, 0);
   assert.ok(JSON.parse(setup('family', 'list').stdout).family.includes(name));
   assert.equal(fs.existsSync(path.join(home, 'pwned')), false);

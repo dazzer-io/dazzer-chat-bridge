@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { HOME, AUTH_DIR, CHATS_CACHE_PATH, readConfig, writeConfig, stampOwner } from './wa-common.js';
 import { workdayVerdict, ensureIsraeliHolidays } from './workdays.js';
+import { redactNumbers } from './redact.js';
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const [cmd, ...rest] = process.argv.slice(2);
@@ -61,17 +62,36 @@ if (cmd === 'workdays') {
   const name = words[0] === '--file'
     ? (words[1] ? fs.readFileSync(words[1], 'utf8').trim() : '')
     : words.join(' ').trim();
+  // The picker marks a name it has not confirmed; the chat's own name is the part before that note.
+  const plain = name.replace(/\s*\(their profile name, not yet confirmed\)\s*$/, '').trim();
   const now = new Set(readConfig().family || []);
   const ids = new Set(readConfig().familyIds || []);
   // The chats that carry this name now, as the picker shows it, recorded by id so a later rename
   // or a second name for the same person does not lose the hold.
   let cache = {}; try { cache = JSON.parse(fs.readFileSync(CHATS_CACHE_PATH, 'utf8')); } catch {}
-  const named = Object.entries(cache).filter(([, v]) => v && String(v.name).trim().toLowerCase() === name.toLowerCase()).map(([id]) => id);
-  if (op === 'add' && name) { now.add(name); named.forEach((id) => ids.add(id)); }
-  else if (op === 'remove' && name) { now.delete(name); named.forEach((id) => ids.delete(id)); }
+  const named = Object.entries(cache).filter(([, v]) => v && String(v.name).trim().toLowerCase() === plain.toLowerCase()).map(([id]) => id);
+  if (op === 'add' && plain) {
+    // A name that matches no chat would hold nothing, silently: refuse it.
+    if (!named.length) fail('That name matches no chat the picker knows. Copy it exactly as the picker shows it, then try again.');
+    now.add(plain); named.forEach((id) => ids.add(id));
+  }
+  else if (op === 'remove' && plain) { now.delete(plain); named.forEach((id) => ids.delete(id)); }
   else if (op !== 'list') fail('family add --file <file> | family remove --file <file> | family list (the file holds the chat name)');
   if (op !== 'list') writeConfig({ family: [...now], familyIds: [...ids] });
-  console.log(JSON.stringify({ family: [...now] }));
+  // Printed for the AI: names with numbers hidden, and only how many chats are held, never their ids.
+  console.log(JSON.stringify({ family: [...now].map(redactNumbers), chats: op === 'list' ? ids.size : named.length }));
+} else if (cmd === 'logs') {
+  // The last lines of the collector's logs, numbers removed, for the AI to read. The background
+  // job's own output (a crash trace, a library error) is written as it came, so it is cleaned here.
+  const n = Number(rest[0]) || 80;
+  for (const f of ['collector.log', 'launchd.out.log', 'link-debug.log']) {
+    let lines = [];
+    try { lines = fs.readFileSync(path.join(HOME, f), 'utf8').split('\n').filter(Boolean).slice(-n); } catch { continue; }
+    console.log(`== ${f} (last ${lines.length} lines)`);
+    for (const l of lines) console.log(redactNumbers(l));
+  }
 } else if (cmd === 'show' || !cmd) {
-  console.log(JSON.stringify({ home: HOME, ...readConfig() }, null, 2));
+  // Printed for the AI: no chat ids (they hold phone numbers) and no number in a family name.
+  const { familyIds = [], family = [], ...rest } = readConfig();
+  console.log(JSON.stringify({ home: HOME, ...rest, family: family.map(redactNumbers), family_chats: familyIds.length }, null, 2));
 } else fail(`unknown command: ${cmd}`);

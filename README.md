@@ -29,7 +29,7 @@ For people who run business on WhatsApp, use Claude Code on a Mac, and keep thei
 
 ## What you get: an example
 
-Ask "what came in on WhatsApp?" and your AI saves items like these to your Dazzer, and shows you each one:
+Capture starts when you pick your chats: messages that arrive after that are kept, so the first item comes with the next new message. Then ask "what came in on WhatsApp?" and your AI saves items like these to your Dazzer, and shows you each one:
 
 ```
 Saved: Dana Levi (Acme Supplies) confirmed the pilot starts on 3 March.
@@ -65,13 +65,15 @@ Each promise is held by a test in [`tests/`](tests/), named after it.
 - **Numbers stay on your Mac.** Phone numbers in US, UK, European and Israeli formats, landlines
   included, written with spaces, dashes, dots or brackets, and WhatsApp chat ids, are removed before
   your AI reads anything, and a hook blocks any save to Dazzer that carries one (`numbers`,
-  `save-guard`). Dates, amounts and times are left alone; any other unbroken figure of 8 or more
-  digits is treated as a number and hidden.
+  `save-guard`). Dates, amounts and times are left alone. Any unbroken figure of 10 or more digits
+  is hidden; one of 8 or 9 digits is hidden when it stands on its own, and a 9-digit one starting
+  with 0 is hidden always.
 - **Voice notes stay on your Mac.** They are transcribed locally with whisper.cpp and the audio is
   deleted.
 - **Items from family wait for your yes.** Chats you mark as family, and contacts your Dazzer already
   knows as family, never reach Dazzer without your yes. A new Dazzer knows no family, so the first
-  run asks you which chats are.
+  run asks you which chats are. Those chats are recorded by id and marked `hold_for_yes` in what
+  your AI reads; your AI holds their items and asks you (`second-review`, `cold-read`).
 - **The control page answers only your Mac.** No website you visit can read it or change your chosen
   chats (`panel`).
 - **Nothing touches your account before your yes.** Your AI shows you the risk and records your yes;

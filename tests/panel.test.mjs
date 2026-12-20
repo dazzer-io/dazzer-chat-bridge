@@ -15,7 +15,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localOnly, tokenOk } from '../plugins/dazzer-chat-bridge/bridge/panel.js';
+import { localOnly, tokenOk, oneTimeLink } from '../plugins/dazzer-chat-bridge/bridge/panel.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BRIDGE = path.join(ROOT, 'plugins', 'dazzer-chat-bridge', 'bridge');
@@ -82,26 +82,24 @@ test('the chat list is not served to a request without the owner\'s secret, and 
   assert.doesNotMatch(page.body, /Deal room|chat-a/, 'the chat list leaked');
   const token = fs.readFileSync(path.join(home, 'panel-token'), 'utf8').trim();
   assert.ok(!page.body.includes(token), 'the token was handed out on a plain read');
-  const wrong = await ask('GET', `/?t=${'0'.repeat(token.length)}`);
+  const wrong = await ask('GET', `/?${oneTimeLink('0'.repeat(token.length))}`);
   assert.notEqual(wrong.status, 200, 'a wrong secret opened the page');
   assert.doesNotMatch(wrong.body, /Deal room/);
 });
 
 test('the owner opens the page with the secret from their own folder; the page and its save work, and the token is not in it', async () => {
   const token = fs.readFileSync(path.join(home, 'panel-token'), 'utf8').trim();
-  const open = await ask('GET', `/?t=${token}`);
-  assert.equal(open.status, 303, `answered ${open.status}`);
-  const cookie = String(open.headers['set-cookie'] || '').split(';')[0];
-  assert.match(String(open.headers['set-cookie']), /HttpOnly/i);
-  assert.match(String(open.headers['set-cookie']), /SameSite=Strict/i);
-  const page = await ask('GET', '/', { Cookie: cookie });
-  assert.equal(page.status, 200);
+  const open = await ask('GET', `/?${oneTimeLink(token)}`);
+  assert.equal(open.status, 200, `answered ${open.status}`);
+  const sid = (open.body.match(/const SID = "([0-9a-f]{48})"/) || [])[1];
+  assert.ok(sid, 'the page carries no session id');
+  const page = open;
   assert.match(page.body, /Chats scanned into Dazzer/);
   assert.match(page.body, /Deal room/);
   assert.match(page.body, /Noa Example \(their profile name, not yet confirmed\)/, 'a provisional name is shown as confirmed');
   assert.ok(!page.body.includes(token), 'the page carries the token');
-  assert.ok(!cookie.includes(token), 'the browser stores the secret itself');
-  const save = await ask('POST', '/save', { Origin: `http://localhost:${port}`, 'Content-Type': 'application/json', Cookie: cookie }, JSON.stringify([A, B]));
+  assert.ok(!sid.includes(token), 'the browser holds the secret itself');
+  const save = await ask('POST', '/save', { Origin: `http://localhost:${port}`, 'Content-Type': 'application/json', 'X-Bridge-Session': sid }, JSON.stringify([A, B]));
   assert.equal(save.status, 200, save.body);
   assert.deepEqual(chosen(), [A, B]);
   fs.writeFileSync(path.join(home, 'whitelist.json'), JSON.stringify(CHOSEN));
@@ -124,8 +122,7 @@ test('status still answers a plain local read, as the skill makes it', async () 
 
 test('every button on the page does something', async () => {
   const token = fs.readFileSync(path.join(home, 'panel-token'), 'utf8').trim();
-  const cookie = String((await ask('GET', `/?t=${token}`)).headers['set-cookie'] || '').split(';')[0];
-  const page = (await ask('GET', '/', { Cookie: cookie })).body;
+  const page = (await ask('GET', `/?${oneTimeLink(token)}`)).body;
   const ids = [...page.matchAll(/<button[^>]*id="([^"]+)"/g)].map((m) => m[1]);
   for (const id of ids) assert.match(page, new RegExp(`getElementById\\('${id}'\\)\\.addEventListener`), `button ${id} has no handler`);
 });
@@ -169,7 +166,7 @@ test('open-panel hands the secret only to this user\'s own collector, never to a
   await new Promise((r) => squatter.on('listening', r));
   try {
     const theirs = await runOpen({ WA_HOME: home, WA_PORT: String(sq) });
-    assert.equal(theirs.code, 1, theirs.out);
+    assert.equal(theirs.code, 3, theirs.out);
     assert.match(theirs.out, /not yours\. Nothing was opened/);
   } finally { squatter.close(); }
 });

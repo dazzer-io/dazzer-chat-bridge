@@ -64,6 +64,10 @@ AUTH="$WA_HOME/auth"
 # A folder from before owners were recorded is stamped from the number still linked, before that
 # session is moved aside, so its owner keeps their chats and a different number does not get them.
 WA_HOME="$WA_HOME" "$NODE" "$BRIDGE/setup.js" stamp-owner >/dev/null 2>&1 || true
+if [ -f "$AUTH/creds.json" ] && [ ! -f "$WA_HOME/owner.json" ]; then
+  echo "    Note: the number linked here before could not be read, so its chats cannot be matched to it."
+  echo "    They are moved aside (kept in this folder, not deleted), and you are asked for the yes again."
+fi
 BK=""
 if [ -d "$AUTH" ]; then
   BK="$WA_HOME/auth.previous-$(date +%Y%m%dT%H%M%S)"
@@ -147,14 +151,23 @@ PLIST
 launchctl bootout "gui/${UID_NUM}/${LABEL}" 2>/dev/null
 launchctl enable "gui/${UID_NUM}/${LABEL}" 2>/dev/null || true
 launchctl bootstrap "gui/${UID_NUM}" "$PLIST" 2>/dev/null || launchctl load "$PLIST" 2>/dev/null
-sleep 2
 
 echo
 # The port is shared by every user of this Mac: trust its answers only once it proves it holds this
-# user's secret, so another user's collector cannot read as "connected".
-if ! WA_HOME="$WA_HOME" WA_PORT="$PORT" "$NODE" "$BRIDGE/open-panel.js" --check >/dev/null 2>&1; then
-  echo "Linked. The collector is starting, but its chat picker is not up yet: port ${PORT} may be held by"
-  echo "another program or another Mac user. Check again in a minute with:"
+# user's secret, so another user's collector cannot read as "connected". The collector takes a few
+# seconds to start (it loads the session and asks WhatsApp for its version), so wait up to 30.
+# open-panel.js --check exits 1 while nothing answers, 3 when something answers without the proof.
+check=1
+for _ in $(seq 1 30); do
+  WA_HOME="$WA_HOME" WA_PORT="$PORT" "$NODE" "$BRIDGE/open-panel.js" --check >/dev/null 2>&1; check=$?
+  [ "$check" = 0 ] || [ "$check" = 3 ] && break
+  sleep 1
+done
+if [ "$check" = 3 ]; then
+  echo "Linked, but port ${PORT} is held by another program or another Mac user's collector, so your"
+  echo "chat picker cannot open there. Give yours its own port: set WA_PORT (for example 4600) and link again."
+elif [ "$check" != 0 ]; then
+  echo "Linked. The collector is still starting. Check again in a minute with:"
   echo "  WA_HOME=\"$WA_HOME\" WA_PORT=${PORT} node \"$BRIDGE/open-panel.js\" --check"
 elif curl -s "http://localhost:${PORT}/health" | grep -q "^ok"; then
   echo "Linked, and the collector is up and connected."

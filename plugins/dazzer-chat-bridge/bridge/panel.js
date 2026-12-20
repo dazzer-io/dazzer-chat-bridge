@@ -7,11 +7,11 @@
 //     another site (Sec-Fetch-Site);
 //   - and carry the owner's secret. The port is shared by every user of this Mac, so a request
 //     without the secret gets neither the chat list nor any change. The secret is this run's token,
-//     kept in the data folder (only this Mac user can read it). The owner's browser gets it once,
-//     from a link that open-panel.js builds after checking the port is really this user's
-//     collector; the server answers that link with a fresh random session id, held as a cookie no
-//     script can read, so the secret itself is never stored in the browser. The page never
-//     contains either.
+//     kept in the data folder (only this Mac user can read it). open-panel.js checks the port is
+//     really this user's collector, then opens a one-time link signed with the secret. The server
+//     answers it with the page itself, carrying a fresh session id that the page sends back as a
+//     header. No cookie is set: a browser sends cookies for localhost to every port, so another
+//     Mac user's program on any port could collect one. The page never carries the secret.
 //     A local script sends it as the X-Bridge-Token header.
 import crypto from 'crypto';
 import fs from 'fs';
@@ -43,45 +43,66 @@ const same = (a, b) => {
   const x = Buffer.from(String(a || '')), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
-const cookieName = (port) => `wa_panel_${port}`;
-function cookieValue(req, port) {
-  const want = cookieName(port) + '=';
-  for (const part of String(req.headers.cookie || '').split(';')) {
-    const p = part.trim();
-    if (p.startsWith(want)) return p.slice(want.length);
-  }
-  return '';
+// A request's path and query, or null when it cannot be read (a request for `//` is one). Every
+// handler parses through this, so a malformed request is refused, never a crash.
+export function parseUrl(req) {
+  try { return new URL(String(req.url || '/'), 'http://x'); } catch { return null; }
 }
 
-// Session ids handed out for each secret, in memory only: a restart forgets them, and the owner
-// opens the page again with a new link.
+// Session ids handed out for each secret, in memory only and for 12 hours: a restart forgets
+// them, and the owner opens the page again with open-panel.js.
+export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const sessions = new Map();
-const sessionsOf = (token) => { if (!sessions.has(token)) sessions.set(token, new Set()); return sessions.get(token); };
+const sessionsOf = (token) => { if (!sessions.has(token)) sessions.set(token, new Map()); return sessions.get(token); };
 
-// True when the request carries the owner's secret as the header a script sends, or a session id
-// the owner's browser got from the owner's link.
-export function tokenOk(req, token, port) {
+// True when the request carries the owner's secret as the header a script sends, or arrives
+// through the owner's one-time link, or carries a live session id the page got from that link.
+export function tokenOk(req, token, now = Date.now()) {
   if (same(req.headers['x-bridge-token'], token)) return true;
-  if (port === undefined) return false;
-  const sid = cookieValue(req, port);
-  return /^[0-9a-f]{48}$/.test(sid) && sessionsOf(token).has(sid);
+  if (req.bridgeSession) return true;
+  const sid = String(req.headers['x-bridge-session'] || '');
+  const until = /^[0-9a-f]{48}$/.test(sid) ? sessionsOf(token).get(sid) : undefined;
+  if (until === undefined) return false;
+  if (until < now) { sessionsOf(token).delete(sid); return false; }
+  return true;
 }
 
-// The owner's link: GET /?t=<secret>. Answers with the cookie and a redirect to the plain page, so
-// the secret leaves the address bar. Returns true when it answered.
-export function acceptLink(req, res, token, port) {
-  const url = new URL(req.url, 'http://x');
-  if (req.method !== 'GET' || url.pathname !== '/' || !url.searchParams.has('t')) return false;
-  if (!same(url.searchParams.get('t'), token)) {
+// The owner's link opens the page once. It carries a fresh code signed with the secret, never the
+// secret itself, and is good for two minutes and one use, so the copy left in the browser's
+// history opens nothing. Built by open-panel.js (and the linking page) from the secret on disk.
+const LINK_TTL_MS = 2 * 60 * 1000;
+const usedLinks = new Set();
+export function oneTimeLink(token, now = Date.now()) {
+  const code = `${now}.${crypto.randomBytes(12).toString('hex')}`;
+  return `o=${code}.${crypto.createHmac('sha256', token).update(`open|${code}`).digest('hex')}`;
+}
+function linkOk(value, token, now = Date.now()) {
+  const m = /^(\d+)\.([0-9a-f]{24})\.([0-9a-f]{64})$/.exec(String(value || ''));
+  if (!m) return false;
+  const code = `${m[1]}.${m[2]}`;
+  if (now - Number(m[1]) > LINK_TTL_MS || Number(m[1]) > now + 5000 || usedLinks.has(code)) return false;
+  if (!same(m[3], crypto.createHmac('sha256', token).update(`open|${code}`).digest('hex'))) return false;
+  usedLinks.add(code);
+  return true;
+}
+
+// The owner's link: GET /?o=<code>. A good link marks the request with a new session id
+// (req.bridgeSession) and lets it through as GET /, so the caller serves the page with that id in
+// it. Returns true when it answered (a refusal).
+export function acceptLink(req, res, token, port, now = Date.now()) {
+  const url = parseUrl(req);
+  if (!url) { res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('bad request'); return true; }
+  if (req.method !== 'GET' || url.pathname !== '/' || !(url.searchParams.has('o') || url.searchParams.has('t'))) return false;
+  if (!linkOk(url.searchParams.get('o'), token, now)) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
-    res.end('refused: wrong secret');
+    res.end('refused: this link is used, expired or wrong. Open the page again with open-panel.js.');
     return true;
   }
   const sid = crypto.randomBytes(24).toString('hex');
-  sessionsOf(token).add(sid);
-  res.writeHead(303, { Location: '/', 'Set-Cookie': `${cookieName(port)}=${sid}; HttpOnly; SameSite=Strict; Path=/`, 'Cache-Control': 'no-store' });
-  res.end();
-  return true;
+  sessionsOf(token).set(sid, now + SESSION_TTL_MS);
+  req.bridgeSession = sid;
+  req.url = '/';
+  return false;
 }
 
 // Proof that this server holds the owner's secret, without sending it: HMAC of a fresh nonce.
