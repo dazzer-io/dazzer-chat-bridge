@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RECORDED, phone, priv, group } from './recorded/two-ids.mjs';
+import { RECORDED, phone, priv, group, T } from './recorded/two-ids.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BRIDGE = path.join(ROOT, 'plugins', 'dazzer-chat-bridge', 'bridge');
@@ -99,7 +99,7 @@ test('a family chat whose name holds a number is held', () => {
   const name = `Dad ${['054', '555', '0123'].join('-')}`;
   put(home, 'chats-cache.json', { [chat]: { name, group: true } });
   put(home, 'config.json', { family: [name] });
-  put(home, 'msgs.jsonl', JSON.stringify({ chat, ts: 1767261600, from: 'Noa Example', text: 'Flights booked.' }) + '\n');
+  put(home, 'msgs.jsonl', JSON.stringify({ chat, ts: T, from: 'Noa Example', text: 'Flights booked.' }) + '\n');
   const out = sweep(home, '0');
   assert.equal(out.hold_for_yes.length, 1, `not held: ${JSON.stringify(out.hold_for_yes)}`);
   fs.rmSync(home, { recursive: true, force: true });
@@ -112,7 +112,7 @@ test('a "Mom" contact also seen under her push name is held', () => {
   put(home, 'chats-cache.json', { [priv('0160')]: { name: 'Mom' }, [phone('0160')]: { name: 'Ruth Example' } });
   put(home, 'lid-map.json', { [priv('0160').split('@')[0]]: phone('0160').split('@')[0] });
   put(home, 'config.json', { family: ['Mom'] });
-  put(home, 'msgs.jsonl', JSON.stringify({ chat: phone('0160'), ts: 1767261600, from: 'Ruth Example', text: 'Dinner Friday?' }) + '\n');
+  put(home, 'msgs.jsonl', JSON.stringify({ chat: phone('0160'), ts: T, from: 'Ruth Example', text: 'Dinner Friday?' }) + '\n');
   const out = sweep(home, '0');
   assert.equal(out.hold_for_yes.length, 1, `not held: ${JSON.stringify(out)}`);
   fs.rmSync(home, { recursive: true, force: true });
@@ -128,7 +128,7 @@ test('setup records a family chat by its id, so a rename does not lose the hold'
   const cfg = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.deepEqual(cfg.familyIds, [chat]);
   put(home, 'chats-cache.json', { [chat]: { name: 'Cousins and kids', group: true } });
-  put(home, 'msgs.jsonl', JSON.stringify({ chat, ts: 1767261600, from: 'Noa Example', text: 'Party Saturday.' }) + '\n');
+  put(home, 'msgs.jsonl', JSON.stringify({ chat, ts: T, from: 'Noa Example', text: 'Party Saturday.' }) + '\n');
   assert.equal(sweep(home, '0').hold_for_yes.length, 1, 'renaming the chat dropped the hold');
   fs.rmSync(home, { recursive: true, force: true });
 });
@@ -166,8 +166,8 @@ test('two people sending the same words in the same second are two lines', () =>
   const chat = group('00004');
   put(home, 'chats-cache.json', { [chat]: { name: 'Board', group: true } });
   put(home, 'msgs.jsonl', [
-    { chat, ts: 1767261600, from: 'Noa Example', text: 'Yes' },
-    { chat, ts: 1767261600, from: 'Omer Example', text: 'Yes' },
+    { chat, ts: T, from: 'Noa Example', text: 'Yes' },
+    { chat, ts: T, from: 'Omer Example', text: 'Yes' },
   ].map((r) => JSON.stringify(r)).join('\n') + '\n');
   assert.equal(sweep(home, '0').total_messages, 2);
   fs.rmSync(home, { recursive: true, force: true });
@@ -179,9 +179,9 @@ test('unnamed and same-name chats keep their labels from one read to the next', 
   put(home, 'chats-cache.json', { [a]: { name: 'Dana' }, [b]: { name: 'Dana' } });
   const line = (chat, ts) => JSON.stringify({ chat, ts, from: 'Noa Example', text: `from ${chat.slice(-8, -5)}` }) + '\n';
   const labels = (out) => Object.fromEntries(Object.entries(out.chats).map(([label, msgs]) => [msgs[0].text, label]));
-  put(home, 'msgs.jsonl', line(b, 1767261600) + line(c, 1767261601));
+  put(home, 'msgs.jsonl', line(b, T) + line(c, (T + 1)));
   const one = labels(sweep(home, '0'));
-  put(home, 'msgs.jsonl', line(a, 1767261600) + line(d, 1767261601) + line(b, 1767261602) + line(c, 1767261603));
+  put(home, 'msgs.jsonl', line(a, T) + line(d, (T + 1)) + line(b, (T + 2)) + line(c, (T + 3)));
   const two = labels(sweep(home, '0'));
   for (const [text, label] of Object.entries(one)) assert.equal(two[text], label, `the chat labelled ${label} was relabelled ${two[text]}`);
   assert.notEqual(two[`from ${a.slice(-8, -5)}`], two[`from ${b.slice(-8, -5)}`]);
