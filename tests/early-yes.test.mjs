@@ -50,6 +50,18 @@ test('a yes already on record is left as it was', () => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+test('a file that holds no yes is replaced whole, private to its owner', () => {
+  for (const broken of ['', '{}', '{"accepted']) {
+    const home = fresh(); const file = path.join(home, 'consent.json');
+    fs.writeFileSync(file, broken, { mode: 0o644 });
+    assert.equal(run(EARLY, home, 'record').status, 0);
+    assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).acceptedAt, `the yes was dropped over a file holding ${JSON.stringify(broken)}`);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.deepEqual(fs.readdirSync(home), ['consent.json'], 'a half-written file is left behind');
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('the skill does not ask twice, and still warns whoever has no yes on record', () => {
   const step = SKILL.slice(SKILL.indexOf('4. **Warn'), SKILL.indexOf('5. **Link.**'));
   assert.match(step, /consent\.json[\s\S]{0,200}(already|on record)[\s\S]{0,200}step 5/i, 'a yes on record is asked for again');

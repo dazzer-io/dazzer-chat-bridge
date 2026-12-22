@@ -18,11 +18,16 @@ if (process.argv[2] !== 'record') {
   console.error(`Nothing recorded. The person must first be told this, and say yes to linking their number:\n\n  ${NOTICE}\n\nThen run: node early-yes.js record`);
   process.exit(2);
 }
-if (fs.existsSync(file) && fs.statSync(file).size) {
+// Already on record only when the file holds a yes the collector would count (consentGiven).
+const onRecord = () => { try { return !!JSON.parse(fs.readFileSync(file, 'utf8')).acceptedAt; } catch { return false; } };
+if (onRecord()) {
   console.log(JSON.stringify({ recorded: file, already: true }));
 } else {
   fs.mkdirSync(HOME, { recursive: true });
   fs.chmodSync(HOME, 0o700);
-  fs.writeFileSync(file, JSON.stringify({ acceptedAt: new Date().toISOString(), notice: NOTICE }, null, 2), { mode: 0o600 });
+  // Written beside it and moved into place, so no reader ever meets half a yes.
+  const fresh = `${file}.${process.pid}.new`;
+  fs.writeFileSync(fresh, JSON.stringify({ acceptedAt: new Date().toISOString(), notice: NOTICE }, null, 2), { mode: 0o600, flag: 'wx' });
+  fs.renameSync(fresh, file);
   console.log(JSON.stringify({ recorded: file }));
 }
