@@ -69,6 +69,11 @@
       "runner": "node, as a child process: the test starts it the way launchd or the person would, and node's test coverage reads only the test's own process"
     },
     {
+      "glob": "plugins/dazzer-chat-bridge/bridge/early-yes.js",
+      "report": null,
+      "runner": "node, as a child process: tests/early-yes.test.mjs starts it the way a guided setup would, and node's test coverage reads only the test's own process"
+    },
+    {
       "glob": "plugins/dazzer-chat-bridge/bridge/link.js",
       "report": null,
       "runner": "node, run only by link.sh against a live WhatsApp account; its local-only guard is panel.js, covered in tests/panel.test.mjs"

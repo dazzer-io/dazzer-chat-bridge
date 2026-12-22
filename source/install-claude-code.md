@@ -52,7 +52,8 @@ Then start Claude Code and say `{{skill}}` (Claude Code may list it as
 2. tells you about the 1.6 GB download, then runs `bridge/install.sh`, which installs ffmpeg and
    whisper.cpp with Homebrew, the bridge's libraries, and the speech model (checked against its
    SHA-256). It links nothing and starts nothing,
-3. shows you the warning below and waits for your yes.
+3. shows you the warning below and waits for your yes. If a guided setup from Dazzer already told you
+   the risk in short and you said yes, it does not ask again; the whole text is below.
 
 ## Read this, then say yes or no
 

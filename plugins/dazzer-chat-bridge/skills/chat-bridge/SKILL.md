@@ -61,8 +61,12 @@ Never skip ahead to a later step.
    take 10 minutes or more, longer than a command's usual 2-minute limit: run it in the
    background, or with a 10-minute timeout. If it is cut off, run it again: the
    download continues where it stopped.
-4. **Warn, and wait for a yes.** Before anything touches their account, tell
-   them, in these words or close to them:
+4. **Warn, and wait for a yes.** If `~/.dazzer/whatsapp/consent.json` exists and
+   `~/.dazzer/whatsapp/owner.json` does not, the yes is already on record, given at the
+   start of a guided setup: do not ask again, go to step 5. If both exist, a number was
+   linked here before: ask whether they are linking that same number, and go to step 5
+   only if they are. Otherwise, a new number included, before anything touches their
+   account, tell them, in these words or close to them:
 
    > This connects through an unofficial WhatsApp library. WhatsApp's terms do
    > not allow unofficial clients, so your number can be suspended or banned.
@@ -110,7 +114,8 @@ Never skip ahead to a later step.
    `curl -s 127.0.0.1:4599/status` shows `open`.
 7. **Pick chats.** Run `node "$BRIDGE/open-panel.js"`: it checks the collector on the
    port is this Mac user's own, then opens the picker in their browser. The person adds
-   chats and clicks Save. Opening `http://127.0.0.1:4599` by hand shows only a refusal:
+   chats and clicks Save. Tell them first: pick only chats where it is fine that you read
+   the messages, since the people in them are not asked. Opening `http://127.0.0.1:4599` by hand shows only a refusal:
    the picker answers only its owner, since every user of the Mac shares the port. Nothing is read until they do.
    Then confirm what was saved with `node "$BRIDGE/sweep.js" --coverage`: `chosen_chats`
    lists the chosen chats by name. If the picker shows no chats, wait a minute for
