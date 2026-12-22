@@ -61,10 +61,12 @@ Never skip ahead to a later step.
    take 10 minutes or more, longer than a command's usual 2-minute limit: run it in the
    background, or with a 10-minute timeout. If it is cut off, run it again: the
    download continues where it stopped.
-4. **Warn, and wait for a yes.** If `~/.dazzer/whatsapp/consent.json` exists, the
-   person's yes is already on record (a guided setup asked them at its start, or they
-   linked before): do not ask again, go to step 5. Otherwise, before anything touches
-   their account, tell them, in these words or close to them:
+4. **Warn, and wait for a yes.** If `~/.dazzer/whatsapp/consent.json` exists and
+   `~/.dazzer/whatsapp/owner.json` does not, the yes is already on record, given at the
+   start of a guided setup: do not ask again, go to step 5. If both exist, a number was
+   linked here before: ask whether they are linking that same number, and go to step 5
+   only if they are. Otherwise, a new number included, before anything touches their
+   account, tell them, in these words or close to them:
 
    > This connects through an unofficial WhatsApp library. WhatsApp's terms do
    > not allow unofficial clients, so your number can be suspended or banned.

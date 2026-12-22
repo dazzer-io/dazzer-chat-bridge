@@ -57,6 +57,14 @@ test('the skill does not ask twice, and still warns whoever has no yes on record
   assert.match(step, /Do you want to link your number\?/);
 });
 
+test("one number's yes never stands for another number", () => {
+  const step = SKILL.slice(SKILL.indexOf('4. **Warn'), SKILL.indexOf('5. **Link.**'));
+  const rule = step.slice(0, step.indexOf('unofficial WhatsApp library')).replace(/\s+/g, ' ');
+  assert.match(rule, /consent\.json` exists and `[^`]*owner\.json` does not/, 'the yes is taken without looking for a number linked before');
+  assert.match(rule, /both exist[^.]*ask[^.]*same number/i, 'a new number is linked on the yes of the number before it');
+  assert.match(rule, /Otherwise/, 'whoever has no yes on record is not told to be warned');
+});
+
 test('the person is told to pick only chats they may have read, whichever way they said yes', () => {
   const step = SKILL.slice(SKILL.indexOf('7. **Pick chats.**'), SKILL.indexOf('8. **Family.**'));
   assert.match(step, /only chats where/i);
