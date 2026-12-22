@@ -29,6 +29,10 @@ Numbers are stripped before the AI sees a message, blocked at the save, and kept
   in any country's style (en dashes and slashes too, glued to a word or not), 10 to 15 digits
   written together or 9 starting with 0, and WhatsApp chat ids. Dates, year
   ranges, amounts grouped in thousands and times are left alone.
+- A chat's own id in Claude (a whole, well-formed UUID) is left alone too, though its digits and
+  dashes can look like a number: about 3 in 10 ids were refused, so a chat's place could not be
+  saved. The id is set aside before the search, so a number beside it is still caught. Anything
+  only shaped like an id is searched as before.
 - A plugin hook denies any save to Dazzer (remember, remember_many, track, hand over, checkpoint)
   whose input holds a phone number or chat id, and tells the AI to use the name. It is on whenever the
   plugin is installed, for every Dazzer save in every project, not only WhatsApp work: a contact's
