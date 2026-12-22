@@ -52,3 +52,12 @@ test('a number used as a key in a save is blocked, and report_gap is checked lik
   assert.ok(reaches('mcp__dazzer__report_gap'), 'the hook never runs for report_gap');
   assert.ok(denied('mcp__dazzer__report_gap', phone), 'report_gap carried a number through');
 });
+
+test('a checkpoint that names its chat by id goes through, and is still blocked when it holds a number too', () => {
+  // Invented, and one whose digits the number pattern once refused.
+  const id = ['4155', '5501-', '00ab-', '4c1d-', '8e2f-', 'a0b1c2d3e4f5'].join('');
+  const save = { conversation: `local_${id}`, text: `Where chat ${id} stands: the draft is ready.` };
+  assert.ok(reaches('mcp__dazzer__checkpoint'), 'the hook never runs for checkpoint');
+  assert.ok(!denied('mcp__dazzer__checkpoint', save), 'a chat id was read as a phone number');
+  assert.ok(denied('mcp__dazzer__checkpoint', { ...save, text: `${save.text} ${phone.text}` }), 'a number beside the id went through');
+});

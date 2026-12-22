@@ -19,8 +19,10 @@
 // Left alone, because they are not phone numbers: dates (2026-03-03, 16.12.2026, 12/05/2026,
 // 20261216, 16122026), year ranges (2025-2026), amounts grouped in thousands (1,500,000,
 // 1.500.000, 1 500 000), round amounts of 8 or 9 digits ending in 000, times,
-// lists of figures with two or more lone digits (0 0 820 200), any figure under 7 digits, and
-// 8 or 9 digits inside a longer token (a commit hash, an id followed by + or @) or starting 00.
+// lists of figures with two or more lone digits (0 0 820 200), any figure under 7 digits,
+// 8 or 9 digits inside a longer token (a commit hash, an id followed by + or @) or starting 00,
+// and a chat's own id (a whole, well-formed UUID, versions 1 to 8, with no letter, digit or dash
+// against it). A number beside such an id is judged on its own, as if the id were not there.
 // So an 8 or 9 digit figure standing alone that is not a phone (an order number, say) is hidden
 // too: the safe side for something an AI and a shared memory will read.
 const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
@@ -32,6 +34,14 @@ const CHAT_ID = /\b\d{6,20}(?::\d+)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)\b/g;
 const SEP = '\\s().\\-_/\u2010-\u2015\u2212\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069';
 const GROUPS = new RegExp(`[${SEP}]+`);
 const RUN = new RegExp(`(?<!\\d)(?<!\\d[.,])(?:\\+\\s?)?\\(?\\d[\\d${SEP}]*\\d(?!\\d)`, 'g');
+
+// A whole UUID, with the separators around it. Those are taken too, so that an 8 or 9 digit number
+// written against an id, as in 5..._<id> or <id>/5..., still counts as standing alone. A bracket
+// right before a digit is left, since it opens the number that follows.
+const UUID = new RegExp(`[${SEP}]{0,9}(?<![a-z0-9-])[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![a-z0-9-])(?:(?!\\(\\d)[${SEP}]){0,9}`, 'gi');
+// Hidden from the search under as many semicolons: positions hold, no run crosses one, and a
+// number may stand beside one.
+const maskIds = (text) => text.replace(UUID, id => ';'.repeat(id.length));
 
 const DATE = [
   /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/,           // 2026-03-03
@@ -78,7 +88,8 @@ function isPhone(run, before = '', after = '') {
 
 // [start, end) of every phone number in text. A run that is not one as a whole
 // (a date followed by a number, say) is tried again from its next group.
-function phoneSpans(text) {
+function phoneSpans(original) {
+  const text = maskIds(original);
   const spans = [];
   for (const m of text.matchAll(RUN)) {
     let start = m.index, run = m[0];
